@@ -4,7 +4,12 @@ from app.pipeline.online_lookup import candidates_from_results, lookup_with_mode
 
 @pytest.mark.asyncio
 async def test_rule_based_pipeline_returns_candidate():
-    result = await lookup_with_mode("DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24", "barkodu nedir", "rule_based")
+    from unittest.mock import patch
+    with patch("app.pipeline.online_lookup.search_web") as mock_search:
+        mock_search.return_value = [
+            {"title": "Test Product", "url": "https://example.com", "snippet": "Barkod: 8690504008699"}
+        ]
+        result = await lookup_with_mode("DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24", "barkodu nedir", "rule_based")
     assert result.source == "online_search"
     assert result.mode == "rule_based"
     assert len(result.candidates) > 0

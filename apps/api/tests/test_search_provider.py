@@ -11,17 +11,8 @@ from app.search.provider_router import (
 
 
 @pytest.mark.asyncio
-async def test_mock_search_returns_dynamic_result():
+async def test_mock_search_returns_empty():
     results = await mock_search("test", 5)
-    assert len(results) == 1
-    assert "test" in results[0]["title"]
-    assert "Arama Sonucu" in results[0]["title"]
-    assert "Barkod:" in results[0]["snippet"]
-
-
-@pytest.mark.asyncio
-async def test_mock_search_respects_max_results():
-    results = await mock_search("test", 0)
     assert results == []
 
 
@@ -31,9 +22,7 @@ async def test_search_web_with_mock_provider():
         s.search_provider = "mock"
         s.max_results = 10
         results = await search_web("test query")
-        assert len(results) >= 1
-        assert "test query" in results[0]["title"]
-        assert "Arama Sonucu" in results[0]["title"]
+        assert results == []
 
 
 @pytest.mark.asyncio

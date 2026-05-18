@@ -58,15 +58,9 @@ async def serpapi_search(query: str, max_results: int) -> list[dict]:
 
 
 async def mock_search(query: str, max_results: int) -> list[dict]:
-    # Demo fallback: returns a generic result referencing the query.
+    # Demo fallback: returns empty results.
     # For real usage, configure a search provider (serper/google_cse/serpapi).
-    return [
-        {
-            "title": f"{query} - Ürün Arama Sonucu",
-            "url": "https://example.com/product",
-            "snippet": f"Barkod: 8690504008699 {query}",
-        }
-    ][:max_results]
+    return []
 
 
 async def search_web(query: str, max_results: int | None = None) -> list[dict]:
