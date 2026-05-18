@@ -17,16 +17,17 @@ async def qwen_web_search(product_name: str, query: str) -> LookupResponse:
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             r = await client.post(
-                f"{settings.qwen_responses_base_url}/responses",
+                f"{settings.qwen_responses_base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {settings.dashscope_api_key}", "Content-Type": "application/json"},
                 json={
                     "model": settings.qwen_model,
-                    "input": [
-                        {"role": "system", "content": [{"type": "input_text", "text": "Return strict JSON only. Do not invent barcodes. Format: {\"barcode\":\"...\",\"source_title\":\"...\",\"barcode_type\":\"EAN13\",\"confidence\":0.95}"}]},
-                        {"role": "user", "content": [{"type": "input_text", "text": f"Find barcode for: {product_name}"}]},
+                    "messages": [
+                        {"role": "system", "content": "Return strict JSON only. Do not invent barcodes. Format: {\"barcode\":\"...\",\"source_title\":\"...\",\"barcode_type\":\"EAN13\",\"confidence\":0.95}"},
+                        {"role": "user", "content": f"Find barcode for: {product_name}"},
                     ],
                     "tools": [{"type": "web_search"}],
                     "temperature": 0,
+                    "response_format": {"type": "json_object"},
                 },
             )
             r.raise_for_status()
@@ -42,13 +43,9 @@ async def qwen_web_search(product_name: str, query: str) -> LookupResponse:
 
     from app.llm.prompts import parse_model_json
 
-    output = data.get("output", [{}])[0] if data.get("output") else {}
-    content = output.get("content", [{}])
-    text = ""
-    for item in content:
-        if isinstance(item, dict) and item.get("type") == "output_text":
-            text = item.get("text", "")
-            break
+    choice = data.get("choices", [{}])[0]
+    msg = choice.get("message", {}) if isinstance(choice, dict) else {}
+    text = msg.get("content") or ""
 
     llm_output = parse_model_json(text) if text else {}
 

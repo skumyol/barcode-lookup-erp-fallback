@@ -102,6 +102,7 @@ async def openrouter_web_search(product_name: str, query: str) -> LookupResponse
                     ],
                     "tools": [{"type": "openrouter:web_search", "parameters": {"max_results": 5}}],
                     "temperature": 0,
+                    "response_format": {"type": "json_object"},
                 },
             )
             r.raise_for_status()
@@ -115,9 +116,9 @@ async def openrouter_web_search(product_name: str, query: str) -> LookupResponse
             notes=f"OpenRouter web search error: {e}",
         )
 
-    choice = data["choices"][0]
-    msg = choice.get("message", {})
-    content = msg.get("content", "{}")
+    choice = data.get("choices", [{}])[0]
+    msg = choice.get("message", {}) if isinstance(choice, dict) else {}
+    content = msg.get("content") or "{}"
     llm_output = parse_model_json(content)
 
     # Enrich raw_model_output with reasoning and citations for frontend display

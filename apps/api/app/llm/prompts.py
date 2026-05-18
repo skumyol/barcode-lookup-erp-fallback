@@ -1,4 +1,5 @@
 import json
+import re
 from app.schemas import BarcodeCandidate, LookupResponse, PipelineEvent
 
 
@@ -27,15 +28,35 @@ def build_judge_prompt(product_name: str, query: str, candidates: list[BarcodeCa
 
 
 def parse_model_json(text: str) -> dict:
+    if not text or not isinstance(text, str):
+        return {}
     text = text.strip()
+    # Strip markdown fence
     if text.startswith("```"):
-        text = text.strip("`")
+        # Remove opening fence line
+        lines = text.splitlines()
+        if lines and lines[0].strip().startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
         if text.lower().startswith("json"):
             text = text[4:].strip()
+    # Extract outermost JSON object
     start, end = text.find("{"), text.rfind("}")
     if start >= 0 and end >= start:
         text = text[start : end + 1]
-    return json.loads(text)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        # Last resort: find first JSON object via regex
+        m = re.search(r"\{.*\}", text, re.DOTALL)
+        if m:
+            try:
+                return json.loads(m.group())
+            except json.JSONDecodeError:
+                pass
+        return {}
 
 
 def response_from_candidates(

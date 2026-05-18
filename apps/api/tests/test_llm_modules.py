@@ -278,7 +278,7 @@ async def test_qwen_web_search_success():
         s.min_confidence = 0.85
 
         data = {
-            "output": [{"content": [{"type": "output_text", "text": '{"barcode":"8690504008699","source_title":"Test","barcode_type":"EAN13","confidence":0.95}'}]}]
+            "choices": [{"message": {"content": '{"barcode":"8690504008699","source_title":"Test","barcode_type":"EAN13","confidence":0.95}'}}]
         }
 
         with patch("httpx.AsyncClient", return_value=MockClient(MockResponse(data))):
@@ -295,7 +295,7 @@ async def test_qwen_web_search_empty_output():
         s.qwen_responses_base_url = "https://api.test"
         s.min_confidence = 0.85
 
-        data = {"output": []}
+        data = {"choices": [{"message": {"content": ""}}]}
 
         with patch("httpx.AsyncClient", return_value=MockClient(MockResponse(data))):
             result = await qwen_web_search("Prod", "q")

@@ -20,25 +20,44 @@ const MODE_LABELS: Record<string, string> = {
 
 function pct(v: number) { return `${Math.round(v * 100)}%`; }
 
+function detectBarcodeFormat(value: string, barcodeType?: string | null): string {
+  if (barcodeType) {
+    const t = barcodeType.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (t === "EAN13" || t === "EAN-13") return "EAN13";
+    if (t === "EAN8" || t === "EAN-8") return "EAN8";
+    if (t === "UPCA" || t === "UPC" || t === "UPC_A") return "UPC";
+    if (t === "UPCE" || t === "UPC_E") return "UPCE";
+  }
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 13) return "EAN13";
+  if (digits.length === 8) return "EAN8";
+  if (digits.length === 12) return "UPC";
+  return "CODE128";
+}
+
 function BarcodeVisual({ value, barcodeType }: { value: string; barcodeType?: string | null }) {
   const svgRef = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (svgRef.current && value) {
+      const opts = {
+        lineColor: "#27251E",
+        background: "transparent",
+        width: 2,
+        height: 60,
+        displayValue: true,
+        fontSize: 14,
+        font: "monospace",
+        margin: 4,
+      };
+      const format = detectBarcodeFormat(value, barcodeType);
       try {
-        const format = barcodeType === "UPC" ? "UPC" : barcodeType === "UPC_A" ? "UPC" : barcodeType === "UPC_E" ? "UPCE" : barcodeType === "EAN8" ? "EAN8" : "EAN13";
-        JsBarcode(svgRef.current, value, {
-          format: format as string,
-          lineColor: "#27251E",
-          background: "transparent",
-          width: 2,
-          height: 60,
-          displayValue: true,
-          fontSize: 14,
-          font: "monospace",
-          margin: 4,
-        });
+        JsBarcode(svgRef.current, value, { ...opts, format });
       } catch {
-        // If jsbarcode fails to render (e.g. invalid barcode), silently ignore
+        try {
+          JsBarcode(svgRef.current, value, { ...opts, format: "CODE128" });
+        } catch {
+          // Cannot render this value at all
+        }
       }
     }
   }, [value, barcodeType]);
@@ -181,7 +200,7 @@ function Result({ result }: { result: LookupResponse }) {
       </div>
       <div className="rounded-xl bg-[#FAF8F5] p-5 text-center">
         {result.barcode ? (
-          <BarcodeVisual value={result.barcode} barcodeType={result.candidates[0]?.barcode_type} />
+          <BarcodeVisual value={result.barcode} barcodeType={result.candidates[0]?.barcode_type || (result.raw_model_output?.barcode_type as string | undefined)} />
         ) : (
           <>
             <Barcode className="mx-auto mb-3 h-7 w-7 text-[#92918B]" />
