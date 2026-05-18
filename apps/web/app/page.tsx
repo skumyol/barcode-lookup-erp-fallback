@@ -306,8 +306,16 @@ export default function Home() {
           <div className="mb-8 flex items-center justify-between"><div className="text-[14px] text-[#72706B]">API: {API_URL}</div><button className={`rounded-full px-2 py-0.5 text-[14px] ${compare ? "bg-[#27251E] text-white" : "bg-transparent text-[#92918B]"}`} onClick={() => setCompare(!compare)}>{compare ? "Karşılaştırma açık" : "Karşılaştırma kapalı"}</button></div>
           <div className="mb-8 text-center"><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] px-3 py-1 text-[12px]"><Search className="h-3 w-3" /> Çevrimiçi barkod arama</div><h1 className="m-0 text-[42px] font-medium leading-none tracking-[-0.04em]">Ürün barkodu ara</h1><p className="mx-auto mt-3 max-w-xl text-[16px] leading-6 text-[#72706B]">Çevrimiçi arama + barkod çıkarma + puanlama. Kural tabanlı mod varsayılandır, LLM yargıç isteğe bağlıdır.</p></div>
           <div className="mx-auto max-w-3xl rounded-lg bg-[#FAF8F5] p-3">
-            <div className="flex items-center gap-3"><Search className="h-5 w-5 text-[#72706B]" /><input className="min-h-[48px] flex-1 border-0 bg-transparent pl-4 pr-3 text-[16px] outline-none" value={productName} onChange={(e) => setProductName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} /><button className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27251E] text-white" onClick={() => void run()} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button></div>
-            <div className="mt-3 flex gap-2 border-t border-[#92918B]/20 pt-3"><span className="rounded-full bg-[#27251E] px-2 py-0.5 text-[12px] text-white">{compare ? "Tümünü karşılaştır" : MODE_LABELS[mode]}</span><span className="rounded-full bg-transparent px-2 py-0.5 text-[12px] text-[#92918B]">sorgu kelimesi:<input className="ml-2 w-[110px] bg-transparent text-[#27251E] outline-none" value={queryWord} onChange={(e) => setQueryWord(e.target.value)} /></span></div>
+            <div className="flex items-center gap-3"><Search className="h-5 w-5 text-[#72706B]" /><input className="min-h-[48px] flex-1 border-0 bg-transparent pl-4 pr-3 text-[16px] outline-none" placeholder="Ürün adı girin..." value={productName} onChange={(e) => setProductName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} /><button className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27251E] text-white" onClick={() => void run()} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button></div>
+            <div className="mt-3 flex flex-col gap-2 border-t border-[#92918B]/20 pt-3">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-[#27251E] px-2 py-0.5 text-[12px] text-white">{compare ? "Tümünü karşılaştır" : MODE_LABELS[mode]}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="shrink-0 text-[12px] text-[#72706B]">Sorgu kelimesi:</label>
+                <input className="flex-1 rounded-md border border-[#92918B]/20 bg-white px-2 py-1 text-[14px] text-[#27251E] outline-none focus:border-[#27251E]" value={queryWord} onChange={(e) => setQueryWord(e.target.value)} placeholder="barkodu nedir" />
+              </div>
+            </div>
           </div>
           {error && (
             <div className="mx-auto mt-6 max-w-3xl rounded-lg border border-[#92918B]/30 bg-[#FAF8F5] p-4 text-[14px] text-[#27251E]">
