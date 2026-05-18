@@ -1,2 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
 .venv/
-apps/api/app/__pycache__/*
+
+# Coverage / test artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Next.js
+apps/web/.next/
+apps/web/node_modules/
+
+# Secrets
+apps/api/.env
+
+# OS
+.DS_Store
