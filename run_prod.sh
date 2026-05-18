@@ -18,8 +18,8 @@ if [[ "${1:-}" == "--check" ]]; then
     echo "API not responding on port 9000"
     ok=false
   fi
-  if ! curl -sf "http://localhost:3000" > /dev/null 2>&1; then
-    echo "Web not responding on port 3000"
+  if ! curl -sf "http://localhost:9001" > /dev/null 2>&1; then
+    echo "Web not responding on port 9001"
     ok=false
   fi
   $ok && echo "All services up." || { echo "Some services down."; exit 1; }
@@ -56,7 +56,7 @@ if ./run_prod.sh --check; then
   echo ""
   echo "================================================"
   echo "  API:   http://localhost:9000"
-  echo "  Web:   http://localhost:3000"
+  echo "  Web:   http://localhost:9001"
   echo "  Health: http://localhost:9000/health"
   echo "================================================"
 else

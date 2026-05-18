@@ -17,9 +17,9 @@ services:
     build:
       context: ./apps/web
       args:
-        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:9000}
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://barcode.skumyol.com/api}
     ports:
-      - "3000:3000"
+      - "9001:3000"
     depends_on:
       - api
     restart: unless-stopped
