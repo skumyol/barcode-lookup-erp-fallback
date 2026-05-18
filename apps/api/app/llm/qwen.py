@@ -25,8 +25,8 @@ async def qwen_web_search(product_name: str, query: str) -> LookupResponse:
                         {"role": "system", "content": "Return strict JSON only. Do not invent barcodes. Format: {\"barcode\":\"...\",\"source_title\":\"...\",\"barcode_type\":\"EAN13\",\"confidence\":0.95}"},
                         {"role": "user", "content": f"Find barcode for: {product_name}"},
                     ],
-                    "tools": [{"type": "web_search"}],
                     "temperature": 0,
+                    "enable_search": True,
                     "response_format": {"type": "json_object"},
                 },
             )
