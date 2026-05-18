@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, Barcode, Check, Clock, Copy, Loader2, Search, X } from "lucide-react";
+import JsBarcode from "jsbarcode";
+
+type PipelineEvent = { stage: string; status: string; detail?: string | null; score?: number | null; latency_ms?: number | null };
+type Candidate = { barcode: string; barcode_type?: string | null; valid_checksum?: boolean | null; score: number; score_breakdown?: Record<string, number> | null; source: string; source_title?: string | null; source_url?: string | null; product_name?: string | null };
+type LookupResponse = { mode: string; product_name: string; query?: string | null; barcode: string | null; confidence: number; candidates: Candidate[]; status: string; source: string; pipeline: PipelineEvent[]; notes?: string | null; raw_model_output?: Record<string, unknown> | null };
+type CompareResponse = { product_name: string; query?: string | null; results: LookupResponse[] };
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9000";
+const MODES = ["rule_based", "deepseek_judge", "openrouter_web_search", "qwen_web_search"];
+const MODE_LABELS: Record<string, string> = {
+  rule_based: "Kural Tabanlı",
+  deepseek_judge: "DeepSeek Yargıç",
+  openrouter_web_search: "OpenRouter Web Arama",
+  qwen_web_search: "Qwen Web Arama",
+};
+
+function pct(v: number) { return `${Math.round(v * 100)}%`; }
+
+function BarcodeVisual({ value, barcodeType }: { value: string; barcodeType?: string | null }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (svgRef.current && value) {
+      try {
+        const format = barcodeType === "UPC" ? "UPC" : barcodeType === "UPC_A" ? "UPC" : barcodeType === "UPC_E" ? "UPCE" : barcodeType === "EAN8" ? "EAN8" : "EAN13";
+        JsBarcode(svgRef.current, value, {
+          format: format as string,
+          lineColor: "#27251E",
+          background: "transparent",
+          width: 2,
+          height: 60,
+          displayValue: true,
+          fontSize: 14,
+          font: "monospace",
+          margin: 4,
+        });
+      } catch {
+        // If jsbarcode fails to render (e.g. invalid barcode), silently ignore
+      }
+    }
+  }, [value, barcodeType]);
+  if (!value) return null;
+  return (
+    <div className="flex flex-col items-center">
+      <svg ref={svgRef} className="w-full max-w-[280px]" />
+    </div>
+  );
+}
+
+function ConfidenceBar({ value }: { value: number }) {
+  const percentage = Math.round(value * 100);
+  return (
+    <div className="mt-3">
+      <div className="mb-1 flex items-center justify-between text-[12px]">
+        <span className="text-[#72706B]">Güven</span>
+        <span className="font-medium text-[#27251E]">{percentage}%</span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white">
+        <div className="h-full rounded-full bg-[#27251E] transition-all duration-700 ease-out" style={{ width: `${percentage}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function PipelineStep({ event }: { event: PipelineEvent }) {
+  const statusIcon = (() => {
+    const s = event.status.toLowerCase();
+    if (s.includes("success") || s.includes("ok")) return <Check className="h-3.5 w-3.5 text-[#27251E]" />;
+    if (s.includes("fail") || s.includes("error")) return <X className="h-3.5 w-3.5 text-[#92918B]" />;
+    if (s.includes("process") || s.includes("run") || s.includes("ing")) return <Loader2 className="h-3.5 w-3.5 animate-spin text-[#72706B]" />;
+    return <Clock className="h-3.5 w-3.5 text-[#92918B]" />;
+  })();
+  return (
+    <div className="flex items-start gap-3 border-b border-[#92918B]/20 px-3 py-2 text-[14px] last:border-b-0">
+      <div className="mt-0.5 shrink-0">{statusIcon}</div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between">
+          <span className="text-[#27251E]">{event.stage}</span>
+          <span className="text-[12px] text-[#72706B]">{event.status}</span>
+        </div>
+        {event.detail && <div className="mt-1 text-[12px] text-[#92918B]">{event.detail}</div>}
+        {event.latency_ms != null && <div className="mt-1 text-[12px] text-[#92918B]">{event.latency_ms}ms</div>}
+      </div>
+    </div>
+  );
+}
+
+function CandidateRow({ candidate, rank, maxScore }: { candidate: Candidate; rank: number; maxScore: number }) {
+  const barWidth = maxScore > 0 ? Math.round((candidate.score / maxScore) * 100) : 0;
+  return (
+    <div className="border-b border-[#92918B]/20 px-3 py-3 last:border-b-0">
+      <div className="flex items-center gap-3">
+        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[12px] font-medium text-[#72706B]">
+          {rank}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-2 truncate text-[14px] font-medium text-[#27251E]">
+              {candidate.barcode}
+              {candidate.barcode_type && <span className="rounded-full bg-white px-2 py-[1px] text-[12px] text-[#72706B]">{candidate.barcode_type}</span>}
+              {candidate.valid_checksum && <Check className="h-3.5 w-3.5 text-[#27251E]" />}
+            </span>
+            <span className="ml-2 shrink-0 text-[12px] text-[#72706B]">{pct(candidate.score)}</span>
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white">
+              <div className="h-full rounded-full bg-[#27251E] transition-all duration-500" style={{ width: `${barWidth}%` }} />
+            </div>
+          </div>
+          <div className="mt-1 text-[12px] text-[#92918B]">{candidate.source_title || candidate.product_name || candidate.source}</div>
+          {candidate.score_breakdown && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {Object.entries(candidate.score_breakdown).map(([k, v]) => (
+                <span key={k} className="rounded bg-white px-1.5 py-[1px] text-[12px] text-[#92918B]">{k}: {Math.round((v as number) * 100)}%</span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModelOutput({ raw }: { raw: Record<string, unknown> | null | undefined }) {
+  if (!raw) return null;
+  const barcode = raw.barcode as string | undefined;
+  const confidence = raw.confidence as number | undefined;
+  const sourceTitle = raw.source_title as string | undefined;
+  const barcodeType = raw.barcode_type as string | undefined;
+  const status = raw.status as string | undefined;
+  const reason = raw.reason as string | undefined;
+  const citations = raw._citations as Array<{ url: string; title: string }> | undefined;
+  const reasoning = raw._reasoning as string | undefined;
+  return (
+    <div className="mt-4 rounded-lg border border-[#92918B]/20">
+      <div className="border-b border-[#92918B]/20 bg-[#FAF8F5] px-3 py-2 text-[12px] text-[#72706B]">Model Çıktısı</div>
+      <div className="px-3 py-3">
+        <div className="grid grid-cols-2 gap-2 text-[12px]">
+          {barcode !== undefined && <div><span className="text-[#72706B]">Barkod</span><div className="font-medium text-[#27251E]">{barcode || "—"}</div></div>}
+          {barcodeType !== undefined && <div><span className="text-[#72706B]">Tip</span><div className="font-medium text-[#27251E]">{barcodeType}</div></div>}
+          {confidence !== undefined && <div><span className="text-[#72706B]">Güven</span><div className="font-medium text-[#27251E]">{Math.round(confidence * 100)}%</div></div>}
+          {status !== undefined && <div><span className="text-[#72706B]">Durum</span><div className="font-medium text-[#27251E]">{status}</div></div>}
+          {sourceTitle !== undefined && <div className="col-span-2"><span className="text-[#72706B]">Kaynak</span><div className="font-medium text-[#27251E]">{sourceTitle || "—"}</div></div>}
+          {reason !== undefined && <div className="col-span-2"><span className="text-[#72706B]">Sebep</span><div className="font-medium text-[#27251E]">{reason}</div></div>}
+        </div>
+        {citations && citations.length > 0 && (
+          <div className="mt-3 border-t border-[#92918B]/20 pt-2">
+            <div className="mb-1 text-[12px] text-[#72706B]">Kaynaklar</div>
+            <div className="space-y-1">
+              {citations.map((c, i) => (
+                <a key={i} href={c.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[12px] text-[#27251E] hover:underline">
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#FAF8F5] text-[10px] text-[#72706B]">{i + 1}</span>
+                  <span className="truncate">{c.title || c.url}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+        {reasoning && (
+          <div className="mt-3 border-t border-[#92918B]/20 pt-2">
+            <div className="mb-1 text-[12px] text-[#72706B]">Düşünce Zinciri</div>
+            <div className="max-h-[180px] overflow-auto whitespace-pre-wrap rounded bg-[#FAF8F5] p-2 text-[12px] leading-5 text-[#27251E]">{reasoning}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Result({ result }: { result: LookupResponse }) {
+  const maxScore = result.candidates.length > 0 ? Math.max(...result.candidates.map((c) => c.score)) : 1;
+  return (
+    <div className="fade-in rounded-2xl border border-[#92918B]/20 bg-white p-4">
+      <div className="mb-4 flex items-center gap-2 text-[12px] text-[#72706B]">
+        <span>{result.mode}</span>
+        <span className="rounded-full bg-[#FAF8F5] px-2 py-[2px]">{result.source}</span>
+        <span>{result.status}</span>
+      </div>
+      <div className="rounded-xl bg-[#FAF8F5] p-5 text-center">
+        {result.barcode ? (
+          <BarcodeVisual value={result.barcode} barcodeType={result.candidates[0]?.barcode_type} />
+        ) : (
+          <>
+            <Barcode className="mx-auto mb-3 h-7 w-7 text-[#92918B]" />
+            <div className="text-[16px] font-medium tracking-wide text-[#27251E]">Barkod bulunamadı</div>
+          </>
+        )}
+        <div className="mt-1 text-[12px] text-[#72706B]">Barkod</div>
+        {result.barcode && (
+          <div className="mt-1 text-[14px] font-medium tracking-wide text-[#27251E]">{result.barcode}</div>
+        )}
+        <ConfidenceBar value={result.confidence} />
+        {result.barcode && (
+          <button
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] text-[#27251E] transition-colors hover:bg-[#FAF8F5]"
+            onClick={() => navigator.clipboard.writeText(result.barcode || "")}
+          >
+            <Copy className="h-3 w-3" /> Kopyala
+          </button>
+        )}
+      </div>
+      {result.query && (
+        <div className="mt-4 rounded-lg bg-[#FAF8F5] p-3">
+          <div className="mb-1 text-[12px] text-[#72706B]">Sorgu</div>
+          <div className="text-[14px] text-[#27251E]">{result.query}</div>
+        </div>
+      )}
+      {result.notes && (
+        <div className="mt-4 rounded-lg bg-[#FAF8F5] p-3">
+          <div className="mb-1 text-[12px] text-[#72706B]">Notlar</div>
+          <div className="text-[14px] text-[#27251E]">{result.notes}</div>
+        </div>
+      )}
+      <div className="mt-4 rounded-lg border border-[#92918B]/20">
+        <div className="border-b border-[#92918B]/20 bg-[#FAF8F5] px-3 py-2 text-[12px] text-[#72706B]">Süreç</div>
+        {result.pipeline.map((e, i) => <PipelineStep key={i} event={e} />)}
+      </div>
+      {result.candidates.length > 0 && (
+        <div className="mt-4 rounded-lg border border-[#92918B]/20">
+          <div className="border-b border-[#92918B]/20 bg-[#FAF8F5] px-3 py-2 text-[12px] text-[#72706B]">Adaylar</div>
+          {result.candidates.map((c, i) => <CandidateRow key={c.barcode} candidate={c} rank={i + 1} maxScore={maxScore} />)}
+        </div>
+      )}
+      <ModelOutput raw={result.raw_model_output} />
+    </div>
+  );
+}
+
+export default function Home() {
+  const [productName, setProductName] = useState("DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24");
+  const [queryWord, setQueryWord] = useState("barkodu nedir");
+  const [mode, setMode] = useState("openrouter_web_search");
+  const [compare, setCompare] = useState(false);
+  const [results, setResults] = useState<LookupResponse[]>([]);
+  const [raw, setRaw] = useState<unknown>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}/health`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.default_mode) setMode(data.default_mode);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function run() {
+    setLoading(true);
+    setError(null);
+    try {
+      const url = compare ? `${API_URL}/compare` : `${API_URL}/lookup`;
+      const body = compare
+        ? JSON.stringify({ product_name: productName, query_word: queryWord, modes: MODES })
+        : JSON.stringify({ product_name: productName, query_word: queryWord, mode });
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`API ${res.status}: ${text.slice(0, 200)}`);
+      }
+      const data = await res.json();
+      if (compare) {
+        setResults((data as CompareResponse).results);
+        setRaw(data);
+      } else {
+        setResults([data as LookupResponse]);
+        setRaw(data);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <main className="min-h-screen bg-white text-black">
+    <div className="grid min-h-screen grid-cols-[260px_1fr]">
+      <aside className="border-r border-[#92918B]/20 p-4">
+        <div className="mb-8 flex items-center gap-2 px-3"><div className="flex h-7 w-7 items-center justify-center rounded-lg bg-black text-white"><Barcode className="h-4 w-4" /></div><div><div className="text-[14px] font-medium">barkod</div><div className="text-[12px] text-[#72706B]">çevrimiçi arama</div></div></div>
+        <div className="space-y-1">{MODES.map((m) => <button key={m} onClick={() => setMode(m)} className={`w-full rounded-lg px-3 py-1 text-left text-[16px] ${mode === m ? "bg-[#FAF8F5] text-[#000000]" : "text-[#27251E] hover:bg-[#FAF8F5]"}`}>{MODE_LABELS[m]}{mode === m && <Check className="float-right mt-1 h-3 w-3" />}</button>)}</div>
+      </aside>
+      <section className="p-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-8 flex items-center justify-between"><div className="text-[14px] text-[#72706B]">API: {API_URL}</div><button className={`rounded-full px-2 py-0.5 text-[14px] ${compare ? "bg-[#27251E] text-white" : "bg-transparent text-[#92918B]"}`} onClick={() => setCompare(!compare)}>{compare ? "Karşılaştırma açık" : "Karşılaştırma kapalı"}</button></div>
+          <div className="mb-8 text-center"><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] px-3 py-1 text-[12px]"><Search className="h-3 w-3" /> Çevrimiçi barkod arama</div><h1 className="m-0 text-[42px] font-medium leading-none tracking-[-0.04em]">Ürün barkodu ara</h1><p className="mx-auto mt-3 max-w-xl text-[16px] leading-6 text-[#72706B]">Çevrimiçi arama + barkod çıkarma + puanlama. Kural tabanlı mod varsayılandır, LLM yargıç isteğe bağlıdır.</p></div>
+          <div className="mx-auto max-w-3xl rounded-lg bg-[#FAF8F5] p-3">
+            <div className="flex items-center gap-3"><Search className="h-5 w-5 text-[#72706B]" /><input className="min-h-[48px] flex-1 border-0 bg-transparent pl-4 pr-3 text-[16px] outline-none" value={productName} onChange={(e) => setProductName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} /><button className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27251E] text-white" onClick={() => void run()} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button></div>
+            <div className="mt-3 flex gap-2 border-t border-[#92918B]/20 pt-3"><span className="rounded-full bg-[#27251E] px-2 py-0.5 text-[12px] text-white">{compare ? "Tümünü karşılaştır" : MODE_LABELS[mode]}</span><span className="rounded-full bg-transparent px-2 py-0.5 text-[12px] text-[#92918B]">sorgu kelimesi:<input className="ml-2 w-[110px] bg-transparent text-[#27251E] outline-none" value={queryWord} onChange={(e) => setQueryWord(e.target.value)} /></span></div>
+          </div>
+          {error && (
+            <div className="mx-auto mt-6 max-w-3xl rounded-lg border border-[#92918B]/30 bg-[#FAF8F5] p-4 text-[14px] text-[#27251E]">
+              <div className="flex items-center gap-2 font-medium"><AlertCircle className="h-4 w-4 text-[#72706B]" /> API Hatası</div>
+              <div className="mt-1">{error}</div>
+            </div>
+          )}
+          <div className="mt-8 grid grid-cols-[1fr_360px] gap-4">
+            <div className="space-y-3">{results.length ? results.map((r) => <Result key={r.mode} result={r} />) : <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-[#92918B]/20 text-[14px] text-[#72706B]">Henüz arama yapılmadı.</div>}</div>
+            <div className="rounded-2xl border border-[#92918B]/20 p-3"><div className="mb-3 text-[14px] text-[#72706B]">Ham JSON</div><pre className="max-h-[620px] overflow-auto whitespace-pre-wrap rounded-lg bg-[#FAF8F5] p-3 text-[12px] leading-5">{raw ? JSON.stringify(raw, null, 2) : "{ }"}</pre></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>;
+}
