@@ -1,0 +1,2 @@
+.venv/
+apps/api/app/__pycache__/*
