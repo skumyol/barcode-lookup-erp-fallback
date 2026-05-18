@@ -30,7 +30,11 @@ async def qwen_web_search(product_name: str, query: str) -> LookupResponse:
                     "response_format": {"type": "json_object"},
                 },
             )
-            r.raise_for_status()
+            try:
+                r.raise_for_status()
+            except httpx.HTTPStatusError as e:
+                response_text = e.response.text[:1000] if e.response is not None else ""
+                raise RuntimeError(f"{e}; response_body={response_text}") from e
             data = r.json()
     except Exception as e:
         return LookupResponse(
