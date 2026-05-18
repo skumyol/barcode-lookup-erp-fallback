@@ -9,11 +9,11 @@ def build_query(product_name: str, query_word: str | None = None) -> str:
 def build_queries(product_name: str, query_word: str | None = None) -> list[str]:
     qw = (query_word or settings.query_word).strip()
     return [
-        f"{product_name} {qw}",
-        f"{product_name} barkod",
-        f"{product_name} ean",
-        f"{product_name} gtin",
-        f"{product_name} ürün barkodu",
+        f"{product_name} {qw} Türkiye",
+        f"{product_name} barkod Türkiye",
+        f"{product_name} ean Türkiye",
+        f"{product_name} gtin Türkiye",
+        f"{product_name} ürün barkodu market toptan perakende Türkiye",
     ]
 
 

@@ -14,7 +14,7 @@ def test_health_endpoint():
     assert data["ok"] is True
     assert "version" in data
     assert "default_mode" in data
-    assert data["default_mode"] == "openrouter_web_search"
+    assert data["default_mode"] == "deepseek_judge"
 
 
 def test_modes_endpoint():
@@ -48,7 +48,7 @@ def test_lookup_endpoint_rule_based():
 def test_lookup_endpoint_defaults_to_configured_mode():
     with patch("app.api.routes_lookup.lookup_with_mode") as mock_lookup:
         mock_lookup.return_value = {
-            "mode": "openrouter_web_search",
+            "mode": "deepseek_judge",
             "product_name": "Test Product",
             "query": None,
             "barcode": None,
@@ -63,7 +63,7 @@ def test_lookup_endpoint_defaults_to_configured_mode():
         resp = client.post("/lookup", json={"product_name": "Test Product"})
         assert resp.status_code == 200
         data = resp.json()
-        assert data["mode"] == "openrouter_web_search"
+        assert data["mode"] == "deepseek_judge"
         mock_lookup.assert_called_once()
 
 

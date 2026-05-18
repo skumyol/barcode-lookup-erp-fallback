@@ -25,11 +25,11 @@ def test_build_queries_all_contain_product():
 
 def test_build_queries_variants():
     queries = build_queries("PROD", "barkodu nedir")
-    assert "PROD barkodu nedir" in queries
-    assert "PROD barkod" in queries
-    assert "PROD ean" in queries
-    assert "PROD gtin" in queries
-    assert "PROD ürün barkodu" in queries
+    assert "PROD barkodu nedir Türkiye" in queries
+    assert "PROD barkod Türkiye" in queries
+    assert "PROD ean Türkiye" in queries
+    assert "PROD gtin Türkiye" in queries
+    assert "PROD ürün barkodu market toptan perakende Türkiye" in queries
 
 
 def test_build_query_strips_whitespace():
