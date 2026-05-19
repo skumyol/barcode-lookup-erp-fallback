@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Barcode, Check, Clock, Copy, FileText, Loader2, Search, Upload, X } from "lucide-react";
+import { AlertCircle, Barcode, Check, Clock, Copy, FileText, Loader2, Search, Send, Upload, X } from "lucide-react";
 import JsBarcode from "jsbarcode";
 
 type PipelineEvent = { stage: string; status: string; detail?: string | null; score?: number | null; latency_ms?: number | null };
@@ -158,11 +158,37 @@ function ModelOutput({ raw }: { raw: Record<string, unknown> | null | undefined 
 function Result({ result }: { result: LookupResponse }) {
   const maxScore = result.candidates.length > 0 ? Math.max(...result.candidates.map((c) => c.score)) : 1;
   const [selectedBarcode, setSelectedBarcode] = useState<string | null>(result.barcode);
+  const [confirmStatus, setConfirmStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
   const selectedCandidate = result.candidates.find((c) => c.barcode === selectedBarcode);
   const displayBarcode = selectedBarcode || result.barcode;
   const displayBarcodeType = selectedCandidate?.barcode_type || result.candidates[0]?.barcode_type || (result.raw_model_output?.barcode_type as string | undefined);
   const displayConfidence = selectedCandidate?.score ?? result.confidence;
   const isUserSelected = selectedBarcode !== null && selectedBarcode !== result.barcode;
+
+  async function confirmLookup() {
+    setConfirmStatus("sending");
+    try {
+      const res = await fetch(`${API_URL}/confirm/lookup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          product_name: result.product_name,
+          selected_barcode: displayBarcode,
+          mode_used: result.mode,
+          query_word: result.query,
+          confidence: displayConfidence,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setConfirmStatus("sent");
+      setConfirmMessage(data.message);
+    } catch (e) {
+      setConfirmStatus("error");
+      setConfirmMessage(e instanceof Error ? e.message : "Gönderilemedi");
+    }
+  }
 
   return (
     <div className="fade-in rounded-2xl border border-[#92918B]/20 bg-white p-4">
@@ -193,6 +219,23 @@ function Result({ result }: { result: LookupResponse }) {
           >
             <Copy className="h-3 w-3" /> Kopyala
           </button>
+        )}
+        <button
+          onClick={confirmLookup}
+          disabled={confirmStatus === "sending" || confirmStatus === "sent"}
+          className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] transition-colors ${
+            confirmStatus === "sent"
+              ? "bg-green-100 text-green-700"
+              : confirmStatus === "error"
+              ? "bg-red-100 text-red-700"
+              : "bg-[#27251E] text-white hover:bg-[#3a3832]"
+          } disabled:opacity-60`}
+        >
+          {confirmStatus === "sending" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
+          {confirmStatus === "sent" ? "Gönderildi" : confirmStatus === "error" ? "Hata" : "Onayla ve Gönder"}
+        </button>
+        {confirmMessage && (
+          <div className={`mt-2 text-[12px] ${confirmStatus === "error" ? "text-red-600" : "text-green-600"}`}>{confirmMessage}</div>
         )}
       </div>
       {result.query && (
@@ -273,6 +316,8 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedBarcodes, setSelectedBarcodes] = useState<Record<number, string | null>>({});
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
+  const [invoiceConfirmStatus, setInvoiceConfirmStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [invoiceConfirmMessage, setInvoiceConfirmMessage] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`${API_URL}/health`)
@@ -345,6 +390,40 @@ export default function Home() {
 
   function selectBarcode(lineNumber: number, barcode: string | null) {
     setSelectedBarcodes((prev) => ({ ...prev, [lineNumber]: barcode }));
+  }
+
+  async function confirmInvoice() {
+    if (!invoiceResult) return;
+    setInvoiceConfirmStatus("sending");
+    try {
+      const selections = invoiceResult.lines.map((line) => ({
+        line_number: line.line_number,
+        product_name: line.product_name,
+        selected_barcode: selectedBarcodes[line.line_number] ?? line.found_barcode ?? null,
+        existing_barcode: line.existing_barcode || null,
+        quantity: line.quantity || null,
+        unit_price: line.unit_price || null,
+      }));
+      const res = await fetch(`${API_URL}/confirm/invoice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoice_id: invoiceResult.invoice.invoice_id,
+          supplier_name: invoiceResult.invoice.supplier_name,
+          customer_name: invoiceResult.invoice.customer_name,
+          selections,
+          mode_used: invoiceResult.mode_used,
+          query_word_used: invoiceResult.query_word_used,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setInvoiceConfirmStatus("sent");
+      setInvoiceConfirmMessage(data.message);
+    } catch (e) {
+      setInvoiceConfirmStatus("error");
+      setInvoiceConfirmMessage(e instanceof Error ? e.message : "Gönderilemedi");
+    }
   }
 
   function toggleExpandedRow(lineNumber: number) {
@@ -612,6 +691,25 @@ export default function Home() {
                     })}
                   </tbody>
                 </table>
+              </div>
+              <div className="mt-4 flex items-center justify-between">
+                <button
+                  onClick={confirmInvoice}
+                  disabled={invoiceConfirmStatus === "sending" || invoiceConfirmStatus === "sent"}
+                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-[14px] transition-colors ${
+                    invoiceConfirmStatus === "sent"
+                      ? "bg-green-100 text-green-700"
+                      : invoiceConfirmStatus === "error"
+                      ? "bg-red-100 text-red-700"
+                      : "bg-[#27251E] text-white hover:bg-[#3a3832]"
+                  } disabled:opacity-60`}
+                >
+                  {invoiceConfirmStatus === "sending" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {invoiceConfirmStatus === "sent" ? "Gönderildi" : invoiceConfirmStatus === "error" ? "Hata" : "Seçimleri Onayla ve Gönder"}
+                </button>
+                {invoiceConfirmMessage && (
+                  <span className={`text-[12px] ${invoiceConfirmStatus === "error" ? "text-red-600" : "text-green-600"}`}>{invoiceConfirmMessage}</span>
+                )}
               </div>
             </div>
           )}
