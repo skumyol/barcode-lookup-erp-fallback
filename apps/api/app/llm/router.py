@@ -5,4 +5,7 @@ async def judge_candidates(mode: str, product_name: str, query: str, candidates,
     if mode == "openrouter_judge":
         from app.llm.openrouter import openrouter_judge
         return await openrouter_judge(product_name, query, candidates, results, pipeline)
+    if mode == "qwen_judge":
+        from app.llm.qwen_judge import qwen_judge
+        return await qwen_judge(product_name, query, candidates, results, pipeline)
     raise ValueError(f"Unknown judge mode: {mode}")

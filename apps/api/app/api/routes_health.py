@@ -34,6 +34,13 @@ def modes():
                 "description": "Online search first, then DeepSeek judges extracted candidates.",
             },
             {
+                "id": "qwen_judge",
+                "label": "Qwen Judge",
+                "uses_search": True,
+                "uses_llm": True,
+                "description": "Online search first, then Qwen judges extracted candidates.",
+            },
+            {
                 "id": "openrouter_web_search",
                 "label": "OpenRouter Web Search",
                 "uses_search": True,

@@ -100,7 +100,7 @@ async def lookup_with_mode(product_name: str, query_word: str | None, mode: str 
         from app.llm.qwen import qwen_web_search
         return await qwen_web_search(product_name, query)
 
-    if mode in ("deepseek_judge", "openrouter_judge"):
+    if mode in ("deepseek_judge", "openrouter_judge", "qwen_judge"):
         base_result = await external_lookup(product_name, query_word, mode, [event("mode", "selected", f"{mode}: will run LLM judge on candidates.")])
         if base_result.status == "matched" or not base_result.candidates:
             return base_result

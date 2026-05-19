@@ -25,12 +25,13 @@ Türkiye pazarına özel, çevrimiçi arama + LLM web arama + isteğe bağlı ER
 |-----|---------------|-----|----------|
 | `rule_based` | Harici arama sağlayıcı | Hayır | Regex çıkarma + belirleyici puanlama |
 | `deepseek_judge` | Harici arama sağlayıcı | Evet | Önce ara, sonra DeepSeek en iyi adayı seçsin |
+| `qwen_judge` | Harici arama sağlayıcı | Evet | Önce ara, sonra Qwen en iyi adayı seçsin |
 | `openrouter_web_search` | LLM-natif | Evet | OpenRouter doğrudan web araması yapar |
 | `qwen_web_search` | LLM-natif | Evet | Qwen dahili web arama aracı |
 
 **Varsayılan:** `deepseek_judge` — Türkçe interneti arar ve DeepSeek en iyi barkod adayını seçer.
 
-**Not:** `rule_based` ve `deepseek_judge` modları için `SEARCH_PROVIDER` (serper/google_cse/serpapi) API anahtarı gerekir. `openrouter_web_search` ve `qwen_web_search` harici arama sağlayıcısı gerektirmez.
+**Not:** `rule_based`, `deepseek_judge` ve `qwen_judge` modları için `SEARCH_PROVIDER` (serper/google_cse/serpapi) API anahtarı gerekir. `openrouter_web_search` ve `qwen_web_search` harici arama sağlayıcısı gerektirmez.
 
 ## Hızlı Başlangıç (Yerel Geliştirme)
 
@@ -349,6 +350,7 @@ curl http://localhost:9000/modes
   "modes": [
     {"id": "rule_based", "label": "Kural Tabanlı", "uses_search": true, "uses_llm": false},
     {"id": "deepseek_judge", "label": "DeepSeek Yargıç", "uses_search": true, "uses_llm": true},
+    {"id": "qwen_judge", "label": "Qwen Yargıç", "uses_search": true, "uses_llm": true},
     {"id": "openrouter_web_search", "label": "OpenRouter Web Arama", "uses_search": true, "uses_llm": true},
     {"id": "qwen_web_search", "label": "Qwen Web Arama", "uses_search": true, "uses_llm": true}
   ]

@@ -22,9 +22,9 @@ def test_modes_endpoint():
     assert resp.status_code == 200
     data = resp.json()
     modes = data["modes"]
-    assert len(modes) == 4
+    assert len(modes) == 5
     mode_ids = {m["id"] for m in modes}
-    assert mode_ids == {"rule_based", "deepseek_judge", "openrouter_web_search", "qwen_web_search"}
+    assert mode_ids == {"rule_based", "deepseek_judge", "qwen_judge", "openrouter_web_search", "qwen_web_search"}
     for m in modes:
         assert "uses_search" in m
         assert "uses_llm" in m

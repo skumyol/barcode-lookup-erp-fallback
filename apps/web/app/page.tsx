@@ -12,10 +12,11 @@ type InvoiceLineResult = { line_number: number; product_name: string; quantity?:
 type InvoiceLookupResponse = { invoice: Record<string, string | null>; lines: InvoiceLineResult[]; mode_used: string; query_word_used: string; summary: Record<string, number> };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9000";
-const MODES = ["rule_based", "deepseek_judge", "openrouter_web_search", "qwen_web_search"];
+const MODES = ["rule_based", "deepseek_judge", "qwen_judge", "openrouter_web_search", "qwen_web_search"];
 const MODE_LABELS: Record<string, string> = {
   rule_based: "Kural Tabanlı",
   deepseek_judge: "DeepSeek Yargıç",
+  qwen_judge: "Qwen Yargıç",
   openrouter_web_search: "OpenRouter Web Arama",
   qwen_web_search: "Qwen Web Arama",
 };
