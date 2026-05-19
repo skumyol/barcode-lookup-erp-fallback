@@ -1,16 +1,23 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.config import settings
 from app.schemas import SearchTestRequest, ExtractBarcodesRequest, ScoreCandidatesRequest, SearchResult, BarcodeCandidate
 from app.search.provider_router import serper_search, google_cse_search, serpapi_search, mock_search
 from app.search.query_builder import normalize_search_results
 from app.barcode.scorer import extract_barcodes, score_candidate, classify_barcode, is_valid_ean13
+from app.utils.xml_handler import parse_request
 
 router = APIRouter()
 
 
+def _wants_xml(request: Request) -> bool:
+    accept = request.headers.get("accept", "").lower()
+    return "application/xml" in accept or "text/xml" in accept
+
+
 @router.post("/search/test")
-async def debug_search(req: SearchTestRequest):
+async def debug_search(request: Request):
+    req = await parse_request(request, SearchTestRequest)
     provider = (req.provider or settings.search_provider).lower()
     provider_map = {
         "serper": serper_search, "google_cse": google_cse_search,
@@ -23,18 +30,30 @@ async def debug_search(req: SearchTestRequest):
     except Exception as e:
         raise HTTPException(502, str(e))
     normalized = normalize_search_results(results, provider)
-    return {"provider": provider, "query": req.query, "results": [r.model_dump() for r in normalized], "count": len(normalized)}
+    payload = {"provider": provider, "query": req.query, "results": [r.model_dump() for r in normalized], "count": len(normalized)}
+    if _wants_xml(request):
+        import xmltodict
+        xml = xmltodict.unparse({"SearchTestResponse": payload}, full_document=True, pretty=True)
+        return Response(content=xml, media_type="application/xml")
+    return payload
 
 
 @router.post("/debug/extract-barcodes")
-async def debug_extract_barcodes(req: ExtractBarcodesRequest):
+async def debug_extract_barcodes(request: Request):
+    req = await parse_request(request, ExtractBarcodesRequest)
     barcodes = extract_barcodes(req.text)
     classified = [{"barcode": b, "type": classify_barcode(b)} for b in barcodes]
-    return {"input_length": len(req.text), "barcodes": classified, "count": len(barcodes)}
+    payload = {"input_length": len(req.text), "barcodes": classified, "count": len(barcodes)}
+    if _wants_xml(request):
+        import xmltodict
+        xml = xmltodict.unparse({"ExtractBarcodesResponse": payload}, full_document=True, pretty=True)
+        return Response(content=xml, media_type="application/xml")
+    return payload
 
 
 @router.post("/debug/score-candidates")
-async def debug_score_candidates(req: ScoreCandidatesRequest):
+async def debug_score_candidates(request: Request):
+    req = await parse_request(request, ScoreCandidatesRequest)
     results = []
     for i, sr in enumerate(req.search_results):
         blob = " ".join(filter(None, [sr.title, sr.snippet, sr.url]))
@@ -57,4 +76,9 @@ async def debug_score_candidates(req: ScoreCandidatesRequest):
                 )
             )
     results.sort(key=lambda c: c.score, reverse=True)
-    return {"product_name": req.product_name, "candidates": [r.model_dump() for r in results], "count": len(results)}
+    payload = {"product_name": req.product_name, "candidates": [r.model_dump() for r in results], "count": len(results)}
+    if _wants_xml(request):
+        import xmltodict
+        xml = xmltodict.unparse({"ScoreCandidatesResponse": payload}, full_document=True, pretty=True)
+        return Response(content=xml, media_type="application/xml")
+    return payload

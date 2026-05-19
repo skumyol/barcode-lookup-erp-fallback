@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Online Barcode Search Pipeline – Development Plan</title>
+  <style>
+    :root {
+      --ink: #111111;
+      --graphite: #27251e;
+      --muted: #6f6d67;
+      --faded: #92918b;
+      --paper: #ffffff;
+      --parchment: #faf8f5;
+      --line: #eeeae4;
+      --code: #f5f2ed;
+      --green: #214b38;
+      --red: #7a2f2f;
+      --amber: #745817;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+    }
+
+    .page {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 48px 32px 72px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--parchment);
+      color: var(--graphite);
+      font-size: 12px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 44px;
+      line-height: 0.98;
+      letter-spacing: -0.045em;
+      margin: 0 0 18px;
+      font-weight: 560;
+      max-width: 820px;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 17px;
+      margin-bottom: 36px;
+    }
+
+    h2 {
+      font-size: 26px;
+      letter-spacing: -0.025em;
+      margin: 48px 0 16px;
+      font-weight: 560;
+    }
+
+    h3 {
+      font-size: 18px;
+      letter-spacing: -0.015em;
+      margin: 28px 0 10px;
+      font-weight: 560;
+    }
+
+    p { margin: 0 0 14px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      background: var(--paper);
+    }
+
+    .soft {
+      background: var(--parchment);
+    }
+
+    .flow {
+      padding: 18px;
+      background: var(--parchment);
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    pre {
+      background: var(--code);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 12px 0 18px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      background: var(--parchment);
+      color: var(--graphite);
+      padding: 3px 9px;
+      font-size: 12px;
+      margin-right: 6px;
+      margin-bottom: 6px;
+      border: 1px solid var(--line);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      margin: 12px 0 24px;
+      font-size: 14px;
+    }
+
+    thead th {
+      background: var(--parchment);
+      text-align: left;
+      font-weight: 520;
+      color: var(--graphite);
+    }
+
+    th, td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    .small {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .status-ok { color: var(--green); font-weight: 560; }
+    .status-warn { color: var(--amber); font-weight: 560; }
+    .status-risk { color: var(--red); font-weight: 560; }
+
+    .section-index {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 28px 0 36px;
+    }
+
+    .section-index a {
+      display: block;
+      text-decoration: none;
+      color: var(--graphite);
+      background: var(--parchment);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+    }
+
+    .source-list li {
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 840px) {
+      .page { padding: 32px 18px 56px; }
+      h1 { font-size: 34px; }
+      .grid, .section-index { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="page">
+    <div class="eyebrow">Online-only backend plan · Barcode lookup · Search pipeline</div>
+    <h1>Online Barcode Search Pipeline Development Plan</h1>
+    <p class="subtitle">
+      This document defines the online-search-only backend: API endpoints, internal functions, provider modes,
+      request/response contracts, barcode extraction, scoring, LLM judge options, observability, and implementation phases.
+      ERP is intentionally excluded from this version.
+    </p>
+
+    <nav class="section-index">
+      <a href="#scope">1. Scope</a>
+      <a href="#architecture">2. Architecture</a>
+      <a href="#endpoints">3. API Endpoints</a>
+      <a href="#pipeline">4. Pipeline</a>
+      <a href="#functions">5. Functions</a>
+      <a href="#providers">6. Providers</a>
+      <a href="#models">7. Data Models</a>
+      <a href="#scoring">8. Scoring</a>
+      <a href="#llm">9. LLM Judge</a>
+      <a href="#config">10. Config</a>
+      <a href="#testing">11. Testing</a>
+      <a href="#roadmap">12. Roadmap</a>
+    </nav>
+
+    <section id="scope">
+      <h2>1. Scope</h2>
+      <div class="card soft">
+        <p><strong>Current scope:</strong> receive a Turkish product name string, search online, extract barcode candidates, score candidates, optionally use an LLM judge, and return JSON.</p>
+        <p><strong>Explicitly out of scope for this version:</strong> ERP SQL lookup, PDF/XML invoice parsing, payment workflows, product master maintenance, and batch ERP sync.</p>
+      </div>
+
+      <h3>Target flow</h3>
+      <div class="flow">product_name
+→ normalize product name
+→ build search query / query variants
+→ call online search provider
+→ normalize provider results
+→ extract barcode candidates
+→ validate barcode format/checksum
+→ score candidates
+→ optional LLM judge
+→ return JSON response</div>
+    </section>
+
+    <section id="architecture">
+      <h2>2. Recommended Backend Structure</h2>
+      <p>
+        Keep the system backend-first and functionally separated. The search provider, barcode parser, scorer, and LLM judge should be independent modules.
+      </p>
+
+      <pre>apps/api/app/
+  main.py
+  config.py
+  schemas.py
+
+  api/
+    routes_health.py
+    routes_lookup.py
+    routes_debug.py
+
+  search/
+    query_builder.py
+    provider_router.py
+    serper.py
+    google_cse.py
+    serpapi.py
+    mock.py
+    normalizer.py
+
+  barcode/
+    extractor.py
+    validator.py
+    scorer.py
+    features.py
+
+  llm/
+    router.py
+    prompts.py
+    deepseek.py
+    openrouter.py
+    qwen.py
+
+  pipeline/
+    online_lookup.py
+    compare.py
+    trace.py
+
+  observability/
+    logging.py
+    cost.py
+    metrics.py</pre>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Design principle</h3>
+          <p>Search and extraction should work without LLM. LLM should be used only for ambiguous cases or benchmark modes.</p>
+        </div>
+        <div class="card">
+          <h3>Production default</h3>
+          <p><code>rule_based</code> first. If candidate confidence is low or candidates conflict, optionally call <code>deepseek_judge</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="endpoints">
+      <h2>3. API Endpoints</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th>Method</th>
+            <th>Purpose</th>
+            <th>Production?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>/health</code></td>
+            <td>GET</td>
+            <td>Service status, active provider, config flags</td>
+            <td><span class="status-ok">Yes</span></td>
+          </tr>
+          <tr>
+            <td><code>/modes</code></td>
+            <td>GET</td>
+            <td>Available online modes</td>
+            <td><span class="status-ok">Yes</span></td>
+          </tr>
+          <tr>
+            <td><code>/lookup</code></td>
+            <td>POST</td>
+            <td>Main barcode lookup endpoint</td>
+            <td><span class="status-ok">Yes</span></td>
+          </tr>
+          <tr>
+            <td><code>/compare</code></td>
+            <td>POST</td>
+            <td>Run multiple modes for benchmarking</td>
+            <td><span class="status-warn">Dev / QA</span></td>
+          </tr>
+          <tr>
+            <td><code>/search/test</code></td>
+            <td>POST</td>
+            <td>Test search provider directly</td>
+            <td><span class="status-warn">Dev / QA</span></td>
+          </tr>
+          <tr>
+            <td><code>/debug/extract-barcodes</code></td>
+            <td>POST</td>
+            <td>Debug barcode extraction</td>
+            <td><span class="status-warn">Dev / QA</span></td>
+          </tr>
+          <tr>
+            <td><code>/debug/score-candidates</code></td>
+            <td>POST</td>
+            <td>Debug candidate scoring</td>
+            <td><span class="status-warn">Dev / QA</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>3.1 GET /health</h3>
+      <pre>{
+  "ok": true,
+  "version": "0.1.0",
+  "default_mode": "rule_based",
+  "search_provider": "serper",
+  "llm_enabled": false
+}</pre>
+
+      <h3>3.2 GET /modes</h3>
+      <pre>{
+  "modes": [
+    {
+      "id": "rule_based",
+      "label": "Rule Based",
+      "uses_search": true,
+      "uses_llm": false,
+      "description": "Online search + regex extraction + deterministic scoring."
+    },
+    {
+      "id": "deepseek_judge",
+      "label": "DeepSeek Judge",
+      "uses_search": true,
+      "uses_llm": true,
+      "description": "Online search first, then DeepSeek judges extracted candidates."
+    },
+    {
+      "id": "openrouter_web_search",
+      "label": "OpenRouter Web Search",
+      "uses_search": true,
+      "uses_llm": true,
+      "description": "OpenRouter model uses server-side web search."
+    },
+    {
+      "id": "qwen_web_search",
+      "label": "Qwen Web Search",
+      "uses_search": true,
+      "uses_llm": true,
+      "description": "Qwen Responses API with web_search tool."
+    }
+  ]
+}</pre>
+
+      <h3>3.3 POST /lookup</h3>
+      <pre>{
+  "product_name": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24",
+  "query_word": "barkodu nedir",
+  "mode": "rule_based"
+}</pre>
+
+      <h3>Recommended /lookup response</h3>
+      <pre>{
+  "mode": "rule_based",
+  "product_name": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24",
+  "query": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24 barkodu nedir",
+  "barcode": "8690504008699",
+  "confidence": 0.89,
+  "status": "matched",
+  "source": "online_search",
+  "pipeline": [
+    {
+      "stage": "query_build",
+      "status": "completed",
+      "detail": "Built 1 query."
+    },
+    {
+      "stage": "online_search",
+      "status": "completed",
+      "detail": "Search provider returned 10 result(s).",
+      "latency_ms": 820
+    },
+    {
+      "stage": "candidate_extraction",
+      "status": "completed",
+      "detail": "Extracted 1 barcode candidate(s).",
+      "score": 0.89
+    },
+    {
+      "stage": "decision",
+      "status": "matched",
+      "detail": "Top candidate passed threshold."
+    }
+  ],
+  "candidates": [
+    {
+      "barcode": "8690504008699",
+      "barcode_type": "EAN13",
+      "valid_checksum": true,
+      "score": 0.89,
+      "source": "serper",
+      "source_title": "Ülker Dore Sade Kremalı Dolgulu Bisküvi 86g",
+      "source_url": "https://example.com/product",
+      "snippet": "Barkod: 8690504008699 ..."
+    }
+  ]
+}</pre>
+
+      <h3>3.4 POST /compare</h3>
+      <p class="small">Use for benchmark only. It may multiply search and LLM costs.</p>
+      <pre>{
+  "product_name": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24",
+  "query_word": "barkodu nedir",
+  "modes": [
+    "rule_based",
+    "deepseek_judge",
+    "openrouter_judge",
+    "openrouter_web_search",
+    "qwen_web_search"
+  ]
+}</pre>
+
+      <h3>3.5 POST /search/test</h3>
+      <pre>{
+  "query": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24 barkodu nedir",
+  "provider": "serper",
+  "max_results": 10
+}</pre>
+
+      <h3>3.6 POST /debug/extract-barcodes</h3>
+      <pre>{
+  "text": "Barkod: 8690504008699 Ülker Dore Sade Kremalı Bisküvi"
+}</pre>
+
+      <h3>3.7 POST /debug/score-candidates</h3>
+      <pre>{
+  "product_name": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24",
+  "search_results": [
+    {
+      "title": "Ülker Dore Sade Kremalı Dolgulu Bisküvi 86g",
+      "url": "https://example.com/product",
+      "snippet": "Barkod: 8690504008699"
+    }
+  ]
+}</pre>
+    </section>
+
+    <section id="pipeline">
+      <h2>4. Pipeline Design</h2>
+
+      <h3>4.1 Rule-based pipeline</h3>
+      <div class="flow">lookup_rule_based(product_name, query_word)
+  → normalize_product_name()
+  → parse_product_features()
+  → build_queries()
+  → search_web()
+  → normalize_search_results()
+  → extract_candidates_from_results()
+  → score_candidates()
+  → decide()
+  → build_lookup_response()</div>
+
+      <h3>4.2 DeepSeek judge pipeline</h3>
+      <div class="flow">lookup_deepseek_judge(product_name, query_word)
+  → run rule_based pipeline until candidates
+  → if no candidates: return not_found
+  → if high confidence: return rule_based result
+  → if ambiguous: deepseek_judge_candidates()
+  → return LLM decision + candidates + raw_model_output</div>
+
+      <h3>4.3 OpenRouter web-search pipeline</h3>
+      <div class="flow">lookup_openrouter_web_search(product_name, query_word)
+  → build prompt
+  → call OpenRouter chat/completions with openrouter:web_search tool
+  → parse strict JSON
+  → validate returned barcode if present
+  → return response</div>
+
+      <h3>4.4 Qwen web-search pipeline</h3>
+      <div class="flow">lookup_qwen_web_search(product_name, query_word)
+  → build prompt
+  → call Qwen Responses API with web_search tool
+  → parse strict JSON
+  → validate returned barcode if present
+  → return response</div>
+    </section>
+
+    <section id="functions">
+      <h2>5. Core Functions</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Function</th>
+            <th>Location</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>normalize_product_name()</code></td>
+            <td><code>barcode/features.py</code></td>
+            <td>Normalize Turkish characters, punctuation, spaces, and pack notation.</td>
+          </tr>
+          <tr>
+            <td><code>parse_product_features()</code></td>
+            <td><code>barcode/features.py</code></td>
+            <td>Extract size, unit, pack count, and brand hints.</td>
+          </tr>
+          <tr>
+            <td><code>build_queries()</code></td>
+            <td><code>search/query_builder.py</code></td>
+            <td>Create primary and fallback search queries.</td>
+          </tr>
+          <tr>
+            <td><code>search_web()</code></td>
+            <td><code>search/provider_router.py</code></td>
+            <td>Route to Serper, Google CSE, SerpAPI, or mock provider.</td>
+          </tr>
+          <tr>
+            <td><code>normalize_search_results()</code></td>
+            <td><code>search/normalizer.py</code></td>
+            <td>Convert provider-specific results into one shared model.</td>
+          </tr>
+          <tr>
+            <td><code>extract_barcodes()</code></td>
+            <td><code>barcode/extractor.py</code></td>
+            <td>Regex extraction for EAN-8, UPC-A, EAN-13, GTIN-14.</td>
+          </tr>
+          <tr>
+            <td><code>classify_barcode()</code></td>
+            <td><code>barcode/validator.py</code></td>
+            <td>Classify barcode by digit length.</td>
+          </tr>
+          <tr>
+            <td><code>is_valid_ean13()</code></td>
+            <td><code>barcode/validator.py</code></td>
+            <td>Validate EAN-13 checksum.</td>
+          </tr>
+          <tr>
+            <td><code>score_candidate()</code></td>
+            <td><code>barcode/scorer.py</code></td>
+            <td>Score candidate based on product similarity, validity, rank, source quality.</td>
+          </tr>
+          <tr>
+            <td><code>decide()</code></td>
+            <td><code>pipeline/online_lookup.py</code></td>
+            <td>Convert top candidate score into matched/review/not_found.</td>
+          </tr>
+          <tr>
+            <td><code>judge_candidates()</code></td>
+            <td><code>llm/router.py</code></td>
+            <td>Route candidate adjudication to DeepSeek or OpenRouter.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>5.1 build_queries()</h3>
+      <pre>def build_queries(product_name: str, query_word: str) -> list[str]:
+    return [
+        f"{product_name} {query_word}",
+        f"{product_name} barkod",
+        f"{product_name} ean",
+        f"{product_name} gtin",
+        f"{product_name} ürün barkodu",
+    ]</pre>
+
+      <h3>5.2 extract_barcodes()</h3>
+      <pre>BARCODE_RE = re.compile(r"(?&lt;!\\d)(\\d{8}|\\d{12}|\\d{13}|\\d{14})(?!\\d)")
+
+def extract_barcodes(text: str) -> list[str]:
+    if not text:
+        return []
+    return list(dict.fromkeys(BARCODE_RE.findall(text)))</pre>
+
+      <h3>5.3 score_candidate()</h3>
+      <pre>final_score =
+  0.30 * name_similarity
++ 0.15 * barcode_validity
++ 0.15 * result_rank
++ 0.10 * barkod_keyword_presence
++ 0.15 * size_pack_match
++ 0.10 * source_quality
++ 0.05 * occurrence_count</pre>
+    </section>
+
+    <section id="providers">
+      <h2>6. Search and LLM Provider Endpoints</h2>
+
+      <h3>6.1 Serper Search</h3>
+      <p>
+        Serper should be the first online search provider because it provides Google-style search results through an API and is suitable for fast SERP lookup.
+      </p>
+      <pre>POST https://google.serper.dev/search
+
+Headers:
+  X-API-KEY: {SERPER_API_KEY}
+  Content-Type: application/json
+
+Body:
+{
+  "q": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24 barkodu nedir",
+  "gl": "tr",
+  "hl": "tr",
+  "num": 10
+}</pre>
+
+      <h3>6.2 Google Custom Search JSON API</h3>
+      <pre>GET https://www.googleapis.com/customsearch/v1
+
+Query params:
+  key={GOOGLE_CSE_API_KEY}
+  cx={GOOGLE_CSE_ID}
+  q={query}
+  num=10
+  gl=tr
+  hl=tr</pre>
+
+      <h3>6.3 SerpAPI Google Search</h3>
+      <pre>GET https://serpapi.com/search
+
+Query params:
+  engine=google
+  q={query}
+  api_key={SERPAPI_API_KEY}
+  google_domain=google.com.tr
+  hl=tr
+  gl=tr</pre>
+
+      <h3>6.4 DeepSeek Judge</h3>
+      <p>
+        DeepSeek should not be treated as the online search provider. Use online search first, extract candidate barcodes, then ask DeepSeek to choose only from candidates.
+      </p>
+      <pre>POST https://api.deepseek.com/v1/chat/completions
+
+Body:
+{
+  "model": "deepseek-chat",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a strict JSON barcode adjudicator. Choose only from candidate_barcodes."
+    },
+    {
+      "role": "user",
+      "content": "{...candidate payload as JSON string...}"
+    }
+  ],
+  "temperature": 0,
+  "response_format": { "type": "json_object" }
+}</pre>
+
+      <h3>6.5 OpenRouter Web Search</h3>
+      <p>
+        OpenRouter supports server-side web search through the <code>openrouter:web_search</code> tool.
+      </p>
+      <pre>POST https://openrouter.ai/api/v1/chat/completions
+
+Headers:
+  Authorization: Bearer {OPENROUTER_API_KEY}
+  HTTP-Referer: http://localhost
+  X-Title: Barcode Lookup
+
+Body:
+{
+  "model": "openai/gpt-4o-mini",
+  "messages": [
+    { "role": "system", "content": "Return strict JSON only. Do not invent barcodes." },
+    { "role": "user", "content": "Find barcode for: ..." }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": { "name": "openrouter:web_search" }
+    }
+  ],
+  "temperature": 0
+}</pre>
+
+      <h3>6.6 Qwen Web Search via Alibaba Cloud Responses API</h3>
+      <pre>POST https://dashscope-intl.aliyuncs.com/compatible-mode/v1/responses
+
+Headers:
+  Authorization: Bearer {DASHSCOPE_API_KEY}
+  Content-Type: application/json
+
+Body:
+{
+  "model": "qwen3-max",
+  "input": [
+    {
+      "role": "system",
+      "content": [
+        { "type": "input_text", "text": "Return strict JSON only. Do not invent barcodes." }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        { "type": "input_text", "text": "Find barcode for: ..." }
+      ]
+    }
+  ],
+  "tools": [
+    { "type": "web_search" }
+  ],
+  "temperature": 0
+}</pre>
+
+      <h3>6.7 Qwen Generation API with enable_search</h3>
+      <pre>POST https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/text-generation/generation
+
+Body:
+{
+  "model": "qwen3-max",
+  "input": {
+    "messages": [
+      { "role": "system", "content": "Return strict JSON only. Do not invent barcodes." },
+      { "role": "user", "content": "Find barcode for: ..." }
+    ]
+  },
+  "parameters": {
+    "temperature": 0,
+    "enable_search": true,
+    "result_format": "message"
+  }
+}</pre>
+    </section>
+
+    <section id="models">
+      <h2>7. Data Models</h2>
+
+      <h3>7.1 LookupRequest</h3>
+      <pre>class LookupRequest(BaseModel):
+    product_name: str = Field(..., min_length=2)
+    query_word: str | None = None
+    mode: str = "rule_based"</pre>
+
+      <h3>7.2 SearchResult</h3>
+      <pre>class SearchResult(BaseModel):
+    rank: int
+    title: str | None = None
+    url: str | None = None
+    snippet: str | None = None
+    provider: str</pre>
+
+      <h3>7.3 PipelineEvent</h3>
+      <pre>class PipelineEvent(BaseModel):
+    stage: str
+    status: str
+    detail: str | None = None
+    score: float | None = None
+    latency_ms: int | None = None</pre>
+
+      <h3>7.4 BarcodeCandidate</h3>
+      <pre>class BarcodeCandidate(BaseModel):
+    barcode: str
+    barcode_type: str | None = None
+    valid_checksum: bool | None = None
+    score: float
+    source: str
+    source_title: str | None = None
+    source_url: str | None = None
+    snippet: str | None = None
+    score_breakdown: dict | None = None</pre>
+
+      <h3>7.5 LookupResponse</h3>
+      <pre>class LookupResponse(BaseModel):
+    mode: str
+    product_name: str
+    query: str
+    barcode: str | None
+    confidence: float
+    status: str
+    source: str
+    pipeline: list[PipelineEvent]
+    candidates: list[BarcodeCandidate]
+    notes: str | None = None
+    raw_model_output: dict | None = None</pre>
+    </section>
+
+    <section id="scoring">
+      <h2>8. Scoring and Decision Logic</h2>
+
+      <h3>Decision thresholds</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Score Range</th>
+            <th>Status</th>
+            <th>Recommended Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>&gt;= 0.85</code></td>
+            <td><span class="status-ok">matched</span></td>
+            <td>Return top candidate.</td>
+          </tr>
+          <tr>
+            <td><code>0.60–0.85</code></td>
+            <td><span class="status-warn">review</span></td>
+            <td>Call LLM judge if enabled, otherwise return for review.</td>
+          </tr>
+          <tr>
+            <td><code>&lt; 0.60</code></td>
+            <td><span class="status-risk">not_found / review</span></td>
+            <td>Try fallback query or return not_found.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Decision function</h3>
+      <pre>def decide(candidates: list[BarcodeCandidate], min_confidence: float) -> Decision:
+    if not candidates:
+        return Decision(status="not_found", barcode=None, confidence=0.0)
+
+    top = candidates[0]
+
+    if top.score &gt;= min_confidence:
+        return Decision(status="matched", barcode=top.barcode, confidence=top.score)
+
+    return Decision(status="review", barcode=top.barcode, confidence=top.score)</pre>
+    </section>
+
+    <section id="llm">
+      <h2>9. LLM Judge Rules</h2>
+
+      <div class="card soft">
+        <p><strong>Rule:</strong> judge modes must only choose from extracted barcode candidates. They must not invent a new barcode.</p>
+      </div>
+
+      <h3>LLM judge input</h3>
+      <pre>{
+  "product_name": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24",
+  "query": "DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24 barkodu nedir",
+  "candidate_barcodes": [
+    {
+      "barcode": "8690504008699",
+      "score": 0.78,
+      "source_title": "Ülker Dore Sade Kremalı Dolgulu Bisküvi 86g"
+    }
+  ],
+  "rules": [
+    "Return JSON only.",
+    "Only choose from candidate_barcodes.",
+    "If evidence is weak, return status='review'."
+  ]
+}</pre>
+
+      <h3>LLM judge output</h3>
+      <pre>{
+  "barcode": "8690504008699",
+  "confidence": 0.92,
+  "status": "matched",
+  "reason": "Candidate appears in relevant search result and matches product name."
+}</pre>
+    </section>
+
+    <section id="config">
+      <h2>10. Environment Configuration</h2>
+
+      <pre>QUERY_WORD="barkodu nedir"
+DEFAULT_MODE="rule_based"
+
+SEARCH_PROVIDER="serper"
+SERPER_API_KEY=""
+GOOGLE_CSE_API_KEY=""
+GOOGLE_CSE_ID=""
+SERPAPI_API_KEY=""
+
+SEARCH_LOCALE_GL="tr"
+SEARCH_LOCALE_HL="tr"
+SEARCH_TIMEOUT_SECONDS=20
+MAX_RESULTS=10
+MAX_SEARCH_RETRIES=2
+MIN_CONFIDENCE=0.85
+
+ENABLE_LLM_JUDGE=false
+LLM_JUDGE_THRESHOLD=0.75
+
+DEEPSEEK_API_KEY=""
+DEEPSEEK_BASE_URL="https://api.deepseek.com"
+DEEPSEEK_MODEL="deepseek-chat"
+
+OPENROUTER_API_KEY=""
+OPENROUTER_BASE_URL="https://openrouter.ai/api/v1"
+OPENROUTER_JUDGE_MODEL="deepseek/deepseek-chat-v3.1"
+OPENROUTER_SEARCH_MODEL="openai/gpt-4o-mini"
+
+DASHSCOPE_API_KEY=""
+QWEN_RESPONSES_BASE_URL="https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+QWEN_MODEL="qwen3-max"
+
+ENABLE_SEARCH_CACHE=true
+SEARCH_CACHE_TTL_SECONDS=86400
+ENABLE_COST_LOGGING=true</pre>
+    </section>
+
+    <section id="testing">
+      <h2>11. Testing Plan</h2>
+
+      <h3>Unit tests</h3>
+      <pre>test_normalize_product_name()
+test_parse_product_features()
+test_build_queries()
+test_extract_barcodes()
+test_classify_barcode()
+test_is_valid_ean13()
+test_score_candidate()
+test_decide_no_candidates()
+test_decide_matched()
+test_decide_review()</pre>
+
+      <h3>Integration tests</h3>
+      <pre>test_lookup_rule_based_with_mock_search()
+test_lookup_rule_based_no_candidates()
+test_search_test_endpoint()
+test_debug_extract_barcodes_endpoint()
+test_debug_score_candidates_endpoint()
+test_deepseek_judge_candidate_only()
+test_compare_modes()</pre>
+
+      <h3>Example pipeline test</h3>
+      <pre>@pytest.mark.asyncio
+async def test_rule_based_pipeline_returns_candidate():
+    result = await lookup_with_mode(
+        product_name="DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24",
+        query_word="barkodu nedir",
+        mode="rule_based"
+    )
+
+    assert result.source == "online_search"
+    assert result.pipeline[0].stage == "query_build"
+    assert result.candidates
+    assert result.barcode is not None</pre>
+    </section>
+
+    <section id="roadmap">
+      <h2>12. Implementation Roadmap</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Phase</th>
+            <th>Goal</th>
+            <th>Deliverables</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Phase 1</td>
+            <td>Online-only cleanup</td>
+            <td>Remove ERP from lookup path; default to rule_based; update pipeline events.</td>
+          </tr>
+          <tr>
+            <td>Phase 2</td>
+            <td>Search provider refactor</td>
+            <td>Provider router, Serper, Google CSE, SerpAPI, mock, /search/test.</td>
+          </tr>
+          <tr>
+            <td>Phase 3</td>
+            <td>Query retry strategy</td>
+            <td>build_queries(), fallback attempts, query_attempts trace.</td>
+          </tr>
+          <tr>
+            <td>Phase 4</td>
+            <td>Barcode v2</td>
+            <td>classify_barcode, checksum validation, score_breakdown.</td>
+          </tr>
+          <tr>
+            <td>Phase 5</td>
+            <td>LLM judge</td>
+            <td>DeepSeek judge, OpenRouter judge, candidate-only enforcement.</td>
+          </tr>
+          <tr>
+            <td>Phase 6</td>
+            <td>Native search models</td>
+            <td>OpenRouter web_search mode, Qwen web_search mode, result validation.</td>
+          </tr>
+          <tr>
+            <td>Phase 7</td>
+            <td>Cost and observability</td>
+            <td>Latency logs, cost logs, cache, provider failure tracking.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Immediate next sprint</h3>
+      <pre>1. Set DEFAULT_MODE="rule_based".
+2. Remove ERP stage from /lookup response.
+3. Rename external_search to online_search.
+4. Add /search/test.
+5. Add /debug/extract-barcodes.
+6. Add /debug/score-candidates.
+7. Add build_queries() with fallback query variants.
+8. Add SearchResult model.
+9. Add score_breakdown.
+10. Add tests for full rule_based pipeline.</pre>
+    </section>
+
+    <section>
+      <h2>13. External References</h2>
+      <ul class="source-list small">
+        <li>FastAPI response models: https://fastapi.tiangolo.com/tutorial/response-model/</li>
+        <li>FastAPI settings / Pydantic Settings: https://fastapi.tiangolo.com/advanced/settings/</li>
+        <li>Serper Google Search API: https://serper.dev/</li>
+        <li>Google Custom Search JSON API overview: https://developers.google.com/custom-search/v1/overview</li>
+        <li>SerpAPI Google Search API: https://serpapi.com/search-api</li>
+        <li>OpenRouter web search server tool: https://openrouter.ai/docs/guides/features/server-tools/web-search</li>
+        <li>OpenRouter server tools: https://openrouter.ai/docs/guides/features/server-tools</li>
+        <li>Alibaba Cloud Qwen Responses API: https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-responses</li>
+        <li>Alibaba Cloud Model Studio web search: https://www.alibabacloud.com/help/en/model-studio/web-search</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
