@@ -35,7 +35,7 @@ async def lookup_invoice_barcodes(
             "found_confidence": lookup_result.confidence,
             "found_status": lookup_result.status,
             "found_source": lookup_result.source,
-            "candidates": [c.model_dump() for c in lookup_result.candidates[:3]],
+            "candidates": [c.model_dump() for c in lookup_result.candidates],
             "pipeline": [p.model_dump() for p in lookup_result.pipeline],
             "raw_model_output": lookup_result.raw_model_output,
         })

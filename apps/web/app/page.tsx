@@ -266,6 +266,8 @@ export default function Home() {
   const [invoiceResult, setInvoiceResult] = useState<InvoiceLookupResponse | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedBarcodes, setSelectedBarcodes] = useState<Record<number, string | null>>({});
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     fetch(`${API_URL}/health`)
@@ -308,6 +310,8 @@ export default function Home() {
     if (!invoiceFile) return;
     setInvoiceLoading(true);
     setInvoiceError(null);
+    setSelectedBarcodes({});
+    setExpandedRows(new Set());
     try {
       const formData = new FormData();
       formData.append("file", invoiceFile);
@@ -321,11 +325,33 @@ export default function Home() {
       const data = await res.json();
       setInvoiceResult(data as InvoiceLookupResponse);
       setRaw(data);
+      // Pre-select top candidate for each line
+      const initialSelections: Record<number, string | null> = {};
+      (data as InvoiceLookupResponse).lines.forEach((line) => {
+        initialSelections[line.line_number] = line.found_barcode || null;
+      });
+      setSelectedBarcodes(initialSelections);
     } catch (e) {
       setInvoiceError(e instanceof Error ? e.message : String(e));
     } finally {
       setInvoiceLoading(false);
     }
+  }
+
+  function selectBarcode(lineNumber: number, barcode: string | null) {
+    setSelectedBarcodes((prev) => ({ ...prev, [lineNumber]: barcode }));
+  }
+
+  function toggleExpandedRow(lineNumber: number) {
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineNumber)) {
+        next.delete(lineNumber);
+      } else {
+        next.add(lineNumber);
+      }
+      return next;
+    });
   }
 
   function handleDrop(e: React.DragEvent) {
@@ -455,47 +481,110 @@ export default function Home() {
                       <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Miktar</th>
                       <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Birim Fiyat</th>
                       <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Mevcut Barkod</th>
-                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Bulunan Barkod</th>
-                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Güven</th>
-                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Durum</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Onaylanan Barkod</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Adaylar</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {invoiceResult.lines.map((line) => (
-                      <tr key={line.line_number} className="border-t border-[#92918B]/10 hover:bg-[#FAF8F5]/50">
-                        <td className="px-3 py-2 text-[#72706B]">{line.line_number}</td>
-                        <td className="px-3 py-2 text-[#27251E]">{line.product_name}</td>
-                        <td className="px-3 py-2 text-[#72706B]">{line.quantity}</td>
-                        <td className="px-3 py-2 text-[#72706B]">{line.unit_price}</td>
-                        <td className="px-3 py-2">
-                          {line.existing_barcode ? (
-                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">{line.existing_barcode}</span>
-                          ) : (
-                            <span className="text-[11px] text-[#92918B]">—</span>
+                    {invoiceResult.lines.map((line) => {
+                      const selected = selectedBarcodes[line.line_number];
+                      const isExpanded = expandedRows.has(line.line_number);
+                      const candidates = (line.candidates || []) as Array<{ barcode: string; score: number; source_title?: string | null; barcode_type?: string | null; valid_checksum?: boolean | null }>;
+                      return (
+                        <>
+                          <tr key={line.line_number} className="border-t border-[#92918B]/10 hover:bg-[#FAF8F5]/50">
+                            <td className="px-3 py-2 text-[#72706B]">{line.line_number}</td>
+                            <td className="px-3 py-2 text-[#27251E]">{line.product_name}</td>
+                            <td className="px-3 py-2 text-[#72706B]">{line.quantity}</td>
+                            <td className="px-3 py-2 text-[#72706B]">{line.unit_price}</td>
+                            <td className="px-3 py-2">
+                              {line.existing_barcode ? (
+                                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">{line.existing_barcode}</span>
+                              ) : (
+                                <span className="text-[11px] text-[#92918B]">—</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2">
+                              {selected ? (
+                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-mono ${selected === line.found_barcode ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
+                                  {selected === line.found_barcode && <Check className="h-3 w-3" />}
+                                  {selected}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-[#92918B]">—</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2">
+                              <button
+                                onClick={() => toggleExpandedRow(line.line_number)}
+                                className="text-[11px] text-[#72706B] hover:text-[#27251E] underline"
+                              >
+                                {isExpanded ? "Gizle" : `Seç (${candidates.length})`}
+                              </button>
+                            </td>
+                          </tr>
+                          {isExpanded && (
+                            <tr className="bg-[#FAF8F5]/30">
+                              <td colSpan={7} className="px-3 py-3">
+                                <div className="mb-1 text-[12px] text-[#72706B]">Doğru barkodu seçin:</div>
+                                <div className="flex flex-wrap gap-2">
+                                  {candidates.length > 0 ? candidates.map((c) => {
+                                    const isSelected = selected === c.barcode;
+                                    return (
+                                      <button
+                                        key={c.barcode}
+                                        onClick={() => selectBarcode(line.line_number, c.barcode)}
+                                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] transition-all ${
+                                          isSelected
+                                            ? "border-green-300 bg-green-100 text-green-800"
+                                            : "border-[#92918B]/20 bg-white text-[#27251E] hover:border-[#27251E]"
+                                        }`}
+                                      >
+                                        {isSelected && <Check className="h-3.5 w-3.5" />}
+                                        <span className="font-mono">{c.barcode}</span>
+                                        <span className="text-[10px] text-[#72706B]">{Math.round((c.score || 0) * 100)}%</span>
+                                        {c.valid_checksum && <span className="text-[10px] text-green-600">✓</span>}
+                                      </button>
+                                    );
+                                  }) : (
+                                    <span className="text-[12px] text-[#92918B]">Aday bulunamadı.</span>
+                                  )}
+                                  {line.existing_barcode && (
+                                    <button
+                                      onClick={() => selectBarcode(line.line_number, line.existing_barcode || null)}
+                                      className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] transition-all ${
+                                        selected === line.existing_barcode
+                                          ? "border-green-300 bg-green-100 text-green-800"
+                                          : "border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-400"
+                                      }`}
+                                    >
+                                      {selected === line.existing_barcode && <Check className="h-3.5 w-3.5" />}
+                                      <span className="font-mono">{line.existing_barcode}</span>
+                                      <span className="text-[10px]">(faturadaki)</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => selectBarcode(line.line_number, null)}
+                                    className={`rounded-full border px-3 py-1.5 text-[12px] transition-all ${
+                                      selected === null
+                                        ? "border-red-300 bg-red-50 text-red-700"
+                                        : "border-[#92918B]/20 bg-white text-[#92918B] hover:border-red-200"
+                                    }`}
+                                  >
+                                    {selected === null && "✓ "}Barkod yok
+                                  </button>
+                                </div>
+                                {candidates.length > 0 && (
+                                  <div className="mt-2 text-[11px] text-[#92918B]">
+                                    Kaynak: {candidates[0]?.source_title}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
                           )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {line.found_barcode ? (
-                            <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] text-green-700 font-mono">{line.found_barcode}</span>
-                          ) : (
-                            <span className="text-[11px] text-[#92918B]">—</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {line.found_confidence > 0 ? (
-                            <span className="text-[11px] text-[#72706B]">{Math.round(line.found_confidence * 100)}%</span>
-                          ) : (
-                            <span className="text-[11px] text-[#92918B]">—</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {line.found_status === "matched" && <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] text-green-700">Eşleşti</span>}
-                          {line.found_status === "not_found" && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">Bulunamadı</span>}
-                          {line.found_status === "review" && <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[11px] text-purple-700">İnceleme</span>}
-                          {line.found_status === "error" && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] text-red-700">Hata</span>}
-                        </td>
-                      </tr>
-                    ))}
+                        </>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
