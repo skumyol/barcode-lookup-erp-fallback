@@ -72,6 +72,15 @@ Arama: Ülker Çokoprens barkodu nedir
 - **Süreç** — Adım adım arama süreci (mod seçimi → sorgu oluşturma → aday çıkarma → LLM değerlendirme)
 - **Ham JSON** — Sağ panelde ham API yanıtı
 
+**Canlı Sorgu Önizlemesi:** Ürün adı girildikçe altta arama cümlesi canlı olarak gösterilir:
+```
+Arama: Ülker Çokoprens barkodu nedir
+```
+
+**Aday Seçimi:** Sonuç ekranındaki "Adaylar" bölümünden doğru barkodu seçebilirsiniz. Her adaya tıklayarak barkod görseli, numarası ve güven skoru anında güncellenir. Seçtiğiniz aday yeşil arka planla vurgulanır.
+
+**Temizle:** Sonuçların üzerindeki "Temizle" butonu ile arama sonuçlarını, ürün adını ve ham JSON'u sıfırlayabilirsiniz.
+
 **Karşılaştırma Modu:** Sağ üstteki "Karşılaştırma kapalı/açık" butonu ile tüm 4 modu aynı anda çalıştırıp sonuçlarını yan yana karşılaştırabilirsiniz.
 
 ### 2. e-Fatura Yükle Sekmesi
@@ -79,19 +88,21 @@ Arama: Ülker Çokoprens barkodu nedir
 UBL formatındaki e-fatura XML dosyalarını sürükleyip bırakarak veya tıklayarak seçerek tüm ürünlerin barkodlarını otomatik bulabilirsiniz.
 
 **Kullanım adımları:**
-1. **e-Fatura XML yükle** — `.xml` dosyasını sürükleyip bırakın veya tıklayarak seçin
-2. **Dosya bilgisi** — Seçilen dosyanın adı ve boyutu gösterilir
-3. **Barkodları Bul** butonuna tıklayın
+1. **Arama modeli seçin** — Sekmenin üstündeki dropdown ile 4 moddan birini seçin (varsayılan: DeepSeek Yargıç)
+2. **e-Fatura XML yükle** — `.xml` dosyasını sürükleyip bırakın veya tıklayarak seçin
+3. **Dosya bilgisi** — Seçilen dosyanın adı ve boyutu gösterilir
+4. **Barkodları Bul** butonuna tıklayın
 
 **Sonuç ekranı:**
 - **Fatura Özeti** — Fatura no, tarih, gönderen, alıcı, toplam tutar, KDV
+- **Temizle butonu** — Fatura özetinin sağ üst köşesinde; tıklayarak sonuçları sıfırlayıp yeni fatura yükleyebilirsiniz
 - **Özet rozetleri** — Eşleşti / Bulunamadı / Mevcut Barkod sayıları
 - **Ürün tablosu** — Her ürün için:
   - Sıra no, ürün adı, miktar, birim fiyat
   - **Mevcut Barkod** — Faturada zaten yazan barkod
-  - **Bulunan Barkod** — Sistem tarafından bulunan barkod
-  - **Güven** — Eşleşme güven yüzdesi
-  - **Durum** — Eşleşti / Bulunamadı / İnceleme / Hata
+  - **Onaylanan Barkod** — Sistem tarafından bulunan veya sizin seçtiğiniz barkod
+  - **Adaylar** — "Seç (N)" butonu ile o ürün için bulunan tüm barkod adaylarını görebilir ve doğru olanı seçebilirsiniz
+  - **Aday Seçimi** — Her aday tıklanabilir bir çiptir. Seçtiğiniz aday yeşil arka plan alır. Faturadaki mevcut barkodu veya "Barkod yok" seçeneğini de seçebilirsiniz
 
 ## API Referansı
 
