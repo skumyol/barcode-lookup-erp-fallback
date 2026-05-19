@@ -10,3 +10,4 @@ asyncpg==0.30.0
 pytest==8.3.4
 pytest-asyncio==0.25.0
 xmltodict==0.14.2
+python-multipart==0.0.20

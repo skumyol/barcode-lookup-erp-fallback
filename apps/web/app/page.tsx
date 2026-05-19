@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Barcode, Check, Clock, Copy, Loader2, Search, X } from "lucide-react";
+import { AlertCircle, Barcode, Check, Clock, Copy, FileText, Loader2, Search, Upload, X } from "lucide-react";
 import JsBarcode from "jsbarcode";
 
 type PipelineEvent = { stage: string; status: string; detail?: string | null; score?: number | null; latency_ms?: number | null };
 type Candidate = { barcode: string; barcode_type?: string | null; valid_checksum?: boolean | null; score: number; score_breakdown?: Record<string, number> | null; source: string; source_title?: string | null; source_url?: string | null; product_name?: string | null };
 type LookupResponse = { mode: string; product_name: string; query?: string | null; barcode: string | null; confidence: number; candidates: Candidate[]; status: string; source: string; pipeline: PipelineEvent[]; notes?: string | null; raw_model_output?: Record<string, unknown> | null };
 type CompareResponse = { product_name: string; query?: string | null; results: LookupResponse[] };
+type InvoiceLineResult = { line_number: number; product_name: string; quantity?: string | null; unit_price?: string | null; line_total?: string | null; existing_barcode?: string | null; existing_seller_id?: string | null; found_barcode?: string | null; found_confidence: number; found_status: string; found_source?: string | null; candidates?: unknown[]; pipeline?: unknown[]; raw_model_output?: Record<string, unknown> | null };
+type InvoiceLookupResponse = { invoice: Record<string, string | null>; lines: InvoiceLineResult[]; mode_used: string; query_word_used: string; summary: Record<string, number> };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9000";
 const MODES = ["rule_based", "deepseek_judge", "openrouter_web_search", "qwen_web_search"];
@@ -257,6 +259,13 @@ export default function Home() {
   const [raw, setRaw] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"search" | "invoice">("search");
+  const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [invoiceResult, setInvoiceResult] = useState<InvoiceLookupResponse | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch(`${API_URL}/health`)
@@ -295,6 +304,46 @@ export default function Home() {
     }
   }
 
+  async function uploadInvoice() {
+    if (!invoiceFile) return;
+    setInvoiceLoading(true);
+    setInvoiceError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", invoiceFile);
+      formData.append("mode", mode);
+      formData.append("query_word", queryWord);
+      const res = await fetch(`${API_URL}/invoice/lookup`, { method: "POST", body: formData });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`API ${res.status}: ${text.slice(0, 200)}`);
+      }
+      const data = await res.json();
+      setInvoiceResult(data as InvoiceLookupResponse);
+      setRaw(data);
+    } catch (e) {
+      setInvoiceError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setInvoiceLoading(false);
+    }
+  }
+
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragOver(false);
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      setInvoiceFile(files[0]);
+    }
+  }
+
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      setInvoiceFile(files[0]);
+    }
+  }
+
   return <main className="min-h-screen bg-white text-black">
     <div className="grid min-h-screen grid-cols-[260px_1fr]">
       <aside className="border-r border-[#92918B]/20 p-4">
@@ -304,23 +353,68 @@ export default function Home() {
       <section className="p-8">
         <div className="mx-auto max-w-5xl">
           <div className="mb-8 flex items-center justify-between"><div className="text-[14px] text-[#72706B]">API: {API_URL}</div><button className={`rounded-full px-2 py-0.5 text-[14px] ${compare ? "bg-[#27251E] text-white" : "bg-transparent text-[#92918B]"}`} onClick={() => setCompare(!compare)}>{compare ? "Karşılaştırma açık" : "Karşılaştırma kapalı"}</button></div>
-          <div className="mb-8 text-center"><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] px-3 py-1 text-[12px]"><Search className="h-3 w-3" /> Çevrimiçi barkod arama</div><h1 className="m-0 text-[42px] font-medium leading-none tracking-[-0.04em]">Ürün barkodu ara</h1><p className="mx-auto mt-3 max-w-xl text-[16px] leading-6 text-[#72706B]">Varsayılan mod OpenRouter web aramadır. Kural tabanlı ve DeepSeek modları harici arama sağlayıcısı kullanır.</p></div>
-          <div className="mx-auto max-w-3xl rounded-lg bg-[#FAF8F5] p-3">
-            <div className="flex items-center gap-3"><Search className="h-5 w-5 text-[#72706B]" /><input className="min-h-[48px] flex-1 border-0 bg-transparent pl-4 pr-3 text-[16px] outline-none" placeholder="Ürün adı girin..." value={productName} onChange={(e) => setProductName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} /><button className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27251E] text-white" onClick={() => void run()} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button></div>
-            <div className="mt-3 flex flex-col gap-2 border-t border-[#92918B]/20 pt-3">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[#27251E] px-2 py-0.5 text-[12px] text-white">{compare ? "Tümünü karşılaştır" : MODE_LABELS[mode]}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="shrink-0 text-[12px] text-[#72706B]">Ürünü nasıl arayalım?</label>
-                <input className="flex-1 rounded-md border border-[#92918B]/20 bg-white px-2 py-1 text-[14px] text-[#27251E] outline-none focus:border-[#27251E]" value={queryWord} onChange={(e) => setQueryWord(e.target.value)} placeholder="örn: barkodu nedir" />
-              </div>
-              {productName && (
-                <div className="text-[11px] text-[#92918B]">
-                  Arama: <span className="text-[#27251E] font-medium">{productName} {queryWord || "barkodu nedir"}</span>
-                </div>
-              )}
+          <div className="mb-8 text-center"><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] px-3 py-1 text-[12px]"><Search className="h-3 w-3" /> Çevrimiçi barkod arama</div><h1 className="m-0 text-[42px] font-medium leading-none tracking-[-0.04em]">Ürün barkodu ara</h1><p className="mx-auto mt-3 max-w-xl text-[16px] leading-6 text-[#72706B]">Varsayılan mod DeepSeek Yargıçtır. e-Fatura XML yükleyerek tüm ürünlerin barkodlarını otomatik bulabilirsiniz.</p></div>
+          <div className="mx-auto max-w-3xl">
+            <div className="mb-3 flex gap-1 rounded-lg bg-[#FAF8F5] p-1">
+              <button onClick={() => setActiveTab("search")} className={`flex-1 rounded-md px-3 py-1.5 text-[14px] ${activeTab === "search" ? "bg-white text-[#27251E] shadow-sm" : "text-[#72706B] hover:text-[#27251E]"}`}>
+                <Search className="mr-1 inline h-3.5 w-3.5" />Tekli Arama
+              </button>
+              <button onClick={() => setActiveTab("invoice")} className={`flex-1 rounded-md px-3 py-1.5 text-[14px] ${activeTab === "invoice" ? "bg-white text-[#27251E] shadow-sm" : "text-[#72706B] hover:text-[#27251E]"}`}>
+                <FileText className="mr-1 inline h-3.5 w-3.5" />e-Fatura Yükle
+              </button>
             </div>
+            {activeTab === "search" ? (
+              <div className="rounded-lg bg-[#FAF8F5] p-3">
+                <div className="flex items-center gap-3"><Search className="h-5 w-5 text-[#72706B]" /><input className="min-h-[48px] flex-1 border-0 bg-transparent pl-4 pr-3 text-[16px] outline-none" placeholder="Ürün adı girin..." value={productName} onChange={(e) => setProductName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} /><button className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27251E] text-white" onClick={() => void run()} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button></div>
+                <div className="mt-3 flex flex-col gap-2 border-t border-[#92918B]/20 pt-3">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[#27251E] px-2 py-0.5 text-[12px] text-white">{compare ? "Tümünü karşılaştır" : MODE_LABELS[mode]}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="shrink-0 text-[12px] text-[#72706B]">Ürünü nasıl arayalım?</label>
+                    <input className="flex-1 rounded-md border border-[#92918B]/20 bg-white px-2 py-1 text-[14px] text-[#27251E] outline-none focus:border-[#27251E]" value={queryWord} onChange={(e) => setQueryWord(e.target.value)} placeholder="örn: barkodu nedir" />
+                  </div>
+                  {productName && (
+                    <div className="text-[11px] text-[#92918B]">
+                      Arama: <span className="text-[#27251E] font-medium">{productName} {queryWord || "barkodu nedir"}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-lg bg-[#FAF8F5] p-3">
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`cursor-pointer rounded-lg border-2 border-dashed ${dragOver ? "border-[#27251E] bg-white" : "border-[#92918B]/30"} p-8 text-center transition-colors`}
+                >
+                  <Upload className="mx-auto mb-2 h-8 w-8 text-[#92918B]" />
+                  <div className="text-[14px] text-[#27251E]">e-Fatura XML dosyasını sürükleyin veya tıklayın</div>
+                  <div className="mt-1 text-[12px] text-[#72706B]">UBL formatında .xml dosyaları desteklenir</div>
+                  <input ref={fileInputRef} type="file" accept=".xml" className="hidden" onChange={handleFileSelect} />
+                </div>
+                {invoiceFile && (
+                  <div className="mt-3 flex items-center gap-2 rounded-md border border-[#92918B]/20 bg-white px-3 py-2">
+                    <FileText className="h-4 w-4 text-[#72706B]" />
+                    <span className="flex-1 text-[14px] text-[#27251E]">{invoiceFile.name}</span>
+                    <span className="text-[12px] text-[#92918B]">{(invoiceFile.size / 1024).toFixed(1)} KB</span>
+                    <button onClick={(e) => { e.stopPropagation(); setInvoiceFile(null); setInvoiceResult(null); }} className="text-[#72706B] hover:text-[#27251E]"><X className="h-4 w-4" /></button>
+                  </div>
+                )}
+                {invoiceFile && (
+                  <button
+                    onClick={uploadInvoice}
+                    disabled={invoiceLoading}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-md bg-[#27251E] px-4 py-2 text-[14px] text-white hover:bg-[#3a3832] disabled:opacity-50"
+                  >
+                    {invoiceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                    {invoiceLoading ? "Barkodlar aranıyor..." : "Barkodları Bul"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           {error && (
             <div className="mx-auto mt-6 max-w-3xl rounded-lg border border-[#92918B]/30 bg-[#FAF8F5] p-4 text-[14px] text-[#27251E]">
@@ -328,8 +422,87 @@ export default function Home() {
               <div className="mt-1">{error}</div>
             </div>
           )}
+          {invoiceError && (
+            <div className="mx-auto mt-6 max-w-3xl rounded-lg border border-[#92918B]/30 bg-[#FAF8F5] p-4 text-[14px] text-[#27251E]">
+              <div className="flex items-center gap-2 font-medium"><AlertCircle className="h-4 w-4 text-[#72706B]" /> Fatura İşleme Hatası</div>
+              <div className="mt-1">{invoiceError}</div>
+            </div>
+          )}
+          {invoiceResult && (
+            <div className="mx-auto mt-6 max-w-5xl">
+              <div className="mb-4 rounded-lg border border-[#92918B]/20 bg-white p-4">
+                <div className="mb-3 flex items-center gap-2 text-[16px] font-medium text-[#27251E]"><FileText className="h-5 w-5" />Fatura Özeti</div>
+                <div className="grid grid-cols-2 gap-2 text-[14px]">
+                  <div className="text-[#72706B]">Fatura No: <span className="text-[#27251E]">{invoiceResult.invoice.invoice_id}</span></div>
+                  <div className="text-[#72706B]">Tarih: <span className="text-[#27251E]">{invoiceResult.invoice.issue_date}</span></div>
+                  <div className="text-[#72706B]">Gönderen: <span className="text-[#27251E]">{invoiceResult.invoice.supplier_name}</span></div>
+                  <div className="text-[#72706B]">Alıcı: <span className="text-[#27251E]">{invoiceResult.invoice.customer_name}</span></div>
+                  <div className="text-[#72706B]">Toplam: <span className="text-[#27251E]">{invoiceResult.invoice.total_amount} {invoiceResult.invoice.currency}</span></div>
+                  <div className="text-[#72706B]">KDV: <span className="text-[#27251E]">{invoiceResult.invoice.tax_total} {invoiceResult.invoice.currency}</span></div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <span className="rounded-full bg-green-50 px-2 py-0.5 text-[12px] text-green-700">{invoiceResult.summary.lines_matched} Eşleşti</span>
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[12px] text-amber-700">{invoiceResult.summary.lines_not_found} Bulunamadı</span>
+                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[12px] text-blue-700">{invoiceResult.summary.lines_with_existing_barcode} Mevcut Barkod</span>
+                </div>
+              </div>
+              <div className="overflow-hidden rounded-lg border border-[#92918B]/20">
+                <table className="w-full text-[14px]">
+                  <thead className="bg-[#FAF8F5]">
+                    <tr>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">#</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Ürün Adı</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Miktar</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Birim Fiyat</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Mevcut Barkod</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Bulunan Barkod</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Güven</th>
+                      <th className="px-3 py-2 text-left text-[12px] text-[#72706B]">Durum</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoiceResult.lines.map((line) => (
+                      <tr key={line.line_number} className="border-t border-[#92918B]/10 hover:bg-[#FAF8F5]/50">
+                        <td className="px-3 py-2 text-[#72706B]">{line.line_number}</td>
+                        <td className="px-3 py-2 text-[#27251E]">{line.product_name}</td>
+                        <td className="px-3 py-2 text-[#72706B]">{line.quantity}</td>
+                        <td className="px-3 py-2 text-[#72706B]">{line.unit_price}</td>
+                        <td className="px-3 py-2">
+                          {line.existing_barcode ? (
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">{line.existing_barcode}</span>
+                          ) : (
+                            <span className="text-[11px] text-[#92918B]">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {line.found_barcode ? (
+                            <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] text-green-700 font-mono">{line.found_barcode}</span>
+                          ) : (
+                            <span className="text-[11px] text-[#92918B]">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {line.found_confidence > 0 ? (
+                            <span className="text-[11px] text-[#72706B]">{Math.round(line.found_confidence * 100)}%</span>
+                          ) : (
+                            <span className="text-[11px] text-[#92918B]">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {line.found_status === "matched" && <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] text-green-700">Eşleşti</span>}
+                          {line.found_status === "not_found" && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">Bulunamadı</span>}
+                          {line.found_status === "review" && <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[11px] text-purple-700">İnceleme</span>}
+                          {line.found_status === "error" && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] text-red-700">Hata</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
           <div className="mt-8 grid grid-cols-[1fr_360px] gap-4">
-            <div className="space-y-3">{results.length ? results.map((r) => <Result key={r.mode} result={r} />) : <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-[#92918B]/20 text-[14px] text-[#72706B]">Henüz arama yapılmadı.</div>}</div>
+            <div className="space-y-3">{activeTab === "search" && (results.length ? results.map((r) => <Result key={r.mode} result={r} />) : <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-[#92918B]/20 text-[14px] text-[#72706B]">Henüz arama yapılmadı.</div>)}</div>
             <div className="rounded-2xl border border-[#92918B]/20 p-3"><div className="mb-3 text-[14px] text-[#72706B]">Ham JSON</div><pre className="max-h-[620px] overflow-auto whitespace-pre-wrap rounded-lg bg-[#FAF8F5] p-3 text-[12px] leading-5">{raw ? JSON.stringify(raw, null, 2) : "{ }"}</pre></div>
           </div>
         </div>
