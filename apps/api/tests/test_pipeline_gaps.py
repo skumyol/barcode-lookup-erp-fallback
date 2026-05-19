@@ -124,6 +124,40 @@ async def test_lookup_judge_mode_with_no_candidates_returns_early():
 
 
 @pytest.mark.asyncio
+async def test_lookup_qwen_judge_mode_with_matched_base_result_returns_early():
+    with patch("app.pipeline.online_lookup.external_lookup", new_callable=AsyncMock) as mock_ext:
+        mock_ext.return_value = LookupResponse(
+            mode="qwen_judge", product_name="Test", query="q",
+            barcode="8690504008699", confidence=0.95, candidates=[],
+            status="matched", source="online_search", pipeline=[]
+        )
+        result = await lookup_with_mode("Test", "q", "qwen_judge")
+        assert result.status == "matched"
+        mock_ext.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_lookup_qwen_judge_mode_with_no_candidates_returns_early():
+    with patch("app.pipeline.online_lookup.external_lookup", new_callable=AsyncMock) as mock_ext:
+        mock_ext.return_value = LookupResponse(
+            mode="qwen_judge", product_name="Test", query="q",
+            barcode=None, confidence=0.0, candidates=[],
+            status="not_found", source="online_search", pipeline=[]
+        )
+        result = await lookup_with_mode("Test", "q", "qwen_judge")
+        assert result.status == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_lookup_qwen_judge_mode_no_key():
+    with patch("app.llm.qwen_judge.settings") as s:
+        s.dashscope_api_key = ""
+        s.min_confidence = 0.85
+        result = await lookup_with_mode("Test", "q", "qwen_judge")
+        assert result.status in ("review", "not_found")
+
+
+@pytest.mark.asyncio
 async def test_lookup_openrouter_judge_mode_no_key():
     with patch("app.llm.openrouter.settings") as s:
         s.openrouter_api_key = ""

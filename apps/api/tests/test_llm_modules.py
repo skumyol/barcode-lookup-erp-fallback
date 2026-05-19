@@ -4,6 +4,7 @@ from unittest.mock import patch, AsyncMock, MagicMock
 from app.llm.deepseek import deepseek_judge
 from app.llm.openrouter import openrouter_judge, openrouter_web_search
 from app.llm.qwen import qwen_web_search
+from app.llm.qwen_judge import qwen_judge
 from app.llm.router import judge_candidates
 from app.schemas import BarcodeCandidate, PipelineEvent
 
@@ -303,6 +304,76 @@ async def test_qwen_web_search_empty_output():
             assert result.candidates == []
 
 
+# ── Qwen Judge tests ──
+
+@pytest.mark.asyncio
+async def test_qwen_judge_skipped_without_key():
+    with patch("app.llm.qwen_judge.settings") as s:
+        s.dashscope_api_key = ""
+        result = await qwen_judge("Prod", "q", [], [], [])
+        assert "Qwen/DashScope API key not configured" in result.notes
+        assert result.status == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_qwen_judge_success_with_valid_barcode():
+    with patch("app.llm.qwen_judge.settings") as s:
+        s.dashscope_api_key = "test-key"
+        s.qwen_responses_base_url = "https://api.test"
+        s.qwen_model = "qwen-test"
+        s.min_confidence = 0.85
+
+        data = {
+            "choices": [{"message": {"content": '{"barcode":"8690504008699","confidence":0.95,"status":"matched","reason":"ok"}'}}]
+        }
+
+        with patch("httpx.AsyncClient", return_value=MockClient(MockResponse(data))):
+            candidates = [BarcodeCandidate(barcode="8690504008699", score=0.9)]
+            result = await qwen_judge("Prod", "q", candidates, [], [])
+            assert result.barcode == "8690504008699"
+            assert result.confidence == 0.95
+            assert result.status == "matched"
+
+
+@pytest.mark.asyncio
+async def test_qwen_judge_rejects_invented_barcode():
+    with patch("app.llm.qwen_judge.settings") as s:
+        s.dashscope_api_key = "test-key"
+        s.qwen_responses_base_url = "https://api.test"
+        s.qwen_model = "qwen-test"
+        s.min_confidence = 0.85
+
+        data = {
+            "choices": [{"message": {"content": '{"barcode":"9999999999999","confidence":0.95,"status":"matched"}'}}]
+        }
+
+        with patch("httpx.AsyncClient", return_value=MockClient(MockResponse(data))):
+            candidates = [BarcodeCandidate(barcode="8690504008699", score=0.9)]
+            result = await qwen_judge("Prod", "q", candidates, [], [])
+            assert result.barcode is None
+            assert result.status == "review"
+
+
+@pytest.mark.asyncio
+async def test_qwen_judge_api_error():
+    with patch("app.llm.qwen_judge.settings") as s:
+        s.dashscope_api_key = "test-key"
+        s.qwen_responses_base_url = "https://api.test"
+        s.qwen_model = "qwen-test"
+        s.min_confidence = 0.85
+
+        class FailingClient:
+            async def __aenter__(self):
+                raise Exception("Timeout")
+            async def __aexit__(self, *args):
+                pass
+
+        with patch("httpx.AsyncClient", return_value=FailingClient()):
+            candidates = [BarcodeCandidate(barcode="8690504008699", score=0.9)]
+            result = await qwen_judge("Prod", "q", candidates, [], [])
+            assert "Qwen judge error" in result.notes
+
+
 # ── Router tests ──
 
 @pytest.mark.asyncio
@@ -321,6 +392,15 @@ async def test_judge_candidates_openrouter():
         result = await judge_candidates("openrouter_judge", "Prod", "q", [], [], [])
         mock.assert_called_once_with("Prod", "q", [], [], [])
         assert result.mode == "openrouter_judge"
+
+
+@pytest.mark.asyncio
+async def test_judge_candidates_qwen():
+    with patch("app.llm.qwen_judge.qwen_judge", new_callable=AsyncMock) as mock:
+        mock.return_value = MagicMock(mode="qwen_judge")
+        result = await judge_candidates("qwen_judge", "Prod", "q", [], [], [])
+        mock.assert_called_once_with("Prod", "q", [], [], [])
+        assert result.mode == "qwen_judge"
 
 
 @pytest.mark.asyncio
