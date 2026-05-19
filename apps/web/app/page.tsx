@@ -312,9 +312,14 @@ export default function Home() {
                 <span className="rounded-full bg-[#27251E] px-2 py-0.5 text-[12px] text-white">{compare ? "Tümünü karşılaştır" : MODE_LABELS[mode]}</span>
               </div>
               <div className="flex items-center gap-2">
-                <label className="shrink-0 text-[12px] text-[#72706B]">Sorgu kelimesi:</label>
-                <input className="flex-1 rounded-md border border-[#92918B]/20 bg-white px-2 py-1 text-[14px] text-[#27251E] outline-none focus:border-[#27251E]" value={queryWord} onChange={(e) => setQueryWord(e.target.value)} placeholder="barkodu nedir" />
+                <label className="shrink-0 text-[12px] text-[#72706B]">Ürünü nasıl arayalım?</label>
+                <input className="flex-1 rounded-md border border-[#92918B]/20 bg-white px-2 py-1 text-[14px] text-[#27251E] outline-none focus:border-[#27251E]" value={queryWord} onChange={(e) => setQueryWord(e.target.value)} placeholder="örn: barkodu nedir" />
               </div>
+              {productName && (
+                <div className="text-[11px] text-[#92918B]">
+                  Arama: <span className="text-[#27251E] font-medium">{productName} {queryWord || "barkodu nedir"}</span>
+                </div>
+              )}
             </div>
           </div>
           {error && (
