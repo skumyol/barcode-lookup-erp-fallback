@@ -109,42 +109,6 @@ function PipelineStep({ event }: { event: PipelineEvent }) {
   );
 }
 
-function CandidateRow({ candidate, rank, maxScore }: { candidate: Candidate; rank: number; maxScore: number }) {
-  const barWidth = maxScore > 0 ? Math.round((candidate.score / maxScore) * 100) : 0;
-  return (
-    <div className="border-b border-[#92918B]/20 px-3 py-3 last:border-b-0">
-      <div className="flex items-center gap-3">
-        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[12px] font-medium text-[#72706B]">
-          {rank}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2 truncate text-[14px] font-medium text-[#27251E]">
-              {candidate.barcode}
-              {candidate.barcode_type && <span className="rounded-full bg-white px-2 py-[1px] text-[12px] text-[#72706B]">{candidate.barcode_type}</span>}
-              {candidate.valid_checksum && <Check className="h-3.5 w-3.5 text-[#27251E]" />}
-            </span>
-            <span className="ml-2 shrink-0 text-[12px] text-[#72706B]">{pct(candidate.score)}</span>
-          </div>
-          <div className="mt-2 flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white">
-              <div className="h-full rounded-full bg-[#27251E] transition-all duration-500" style={{ width: `${barWidth}%` }} />
-            </div>
-          </div>
-          <div className="mt-1 text-[12px] text-[#92918B]">{candidate.source_title || candidate.product_name || candidate.source}</div>
-          {candidate.score_breakdown && (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {Object.entries(candidate.score_breakdown).map(([k, v]) => (
-                <span key={k} className="rounded bg-white px-1.5 py-[1px] text-[12px] text-[#92918B]">{k}: {Math.round((v as number) * 100)}%</span>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function ModelOutput({ raw }: { raw: Record<string, unknown> | null | undefined }) {
   if (!raw) return null;
   const barcode = raw.barcode as string | undefined;
@@ -193,16 +157,24 @@ function ModelOutput({ raw }: { raw: Record<string, unknown> | null | undefined 
 
 function Result({ result }: { result: LookupResponse }) {
   const maxScore = result.candidates.length > 0 ? Math.max(...result.candidates.map((c) => c.score)) : 1;
+  const [selectedBarcode, setSelectedBarcode] = useState<string | null>(result.barcode);
+  const selectedCandidate = result.candidates.find((c) => c.barcode === selectedBarcode);
+  const displayBarcode = selectedBarcode || result.barcode;
+  const displayBarcodeType = selectedCandidate?.barcode_type || result.candidates[0]?.barcode_type || (result.raw_model_output?.barcode_type as string | undefined);
+  const displayConfidence = selectedCandidate?.score ?? result.confidence;
+  const isUserSelected = selectedBarcode !== null && selectedBarcode !== result.barcode;
+
   return (
     <div className="fade-in rounded-2xl border border-[#92918B]/20 bg-white p-4">
       <div className="mb-4 flex items-center gap-2 text-[12px] text-[#72706B]">
         <span>{result.mode}</span>
         <span className="rounded-full bg-[#FAF8F5] px-2 py-[2px]">{result.source}</span>
         <span>{result.status}</span>
+        {isUserSelected && <span className="rounded-full bg-green-100 px-2 py-[2px] text-green-700">Kullanıcı Seçimi</span>}
       </div>
       <div className="rounded-xl bg-[#FAF8F5] p-5 text-center">
-        {result.barcode ? (
-          <BarcodeVisual value={result.barcode} barcodeType={result.candidates[0]?.barcode_type || (result.raw_model_output?.barcode_type as string | undefined)} />
+        {displayBarcode ? (
+          <BarcodeVisual value={displayBarcode} barcodeType={displayBarcodeType} />
         ) : (
           <>
             <Barcode className="mx-auto mb-3 h-7 w-7 text-[#92918B]" />
@@ -210,14 +182,14 @@ function Result({ result }: { result: LookupResponse }) {
           </>
         )}
         <div className="mt-1 text-[12px] text-[#72706B]">Barkod</div>
-        {result.barcode && (
-          <div className="mt-1 text-[14px] font-medium tracking-wide text-[#27251E]">{result.barcode}</div>
+        {displayBarcode && (
+          <div className={`mt-1 text-[14px] font-medium tracking-wide ${isUserSelected ? "text-green-700" : "text-[#27251E]"}`}>{displayBarcode}</div>
         )}
-        <ConfidenceBar value={result.confidence} />
-        {result.barcode && (
+        <ConfidenceBar value={displayConfidence} />
+        {displayBarcode && (
           <button
             className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] text-[#27251E] transition-colors hover:bg-[#FAF8F5]"
-            onClick={() => navigator.clipboard.writeText(result.barcode || "")}
+            onClick={() => navigator.clipboard.writeText(displayBarcode || "")}
           >
             <Copy className="h-3 w-3" /> Kopyala
           </button>
@@ -241,8 +213,41 @@ function Result({ result }: { result: LookupResponse }) {
       </div>
       {result.candidates.length > 0 && (
         <div className="mt-4 rounded-lg border border-[#92918B]/20">
-          <div className="border-b border-[#92918B]/20 bg-[#FAF8F5] px-3 py-2 text-[12px] text-[#72706B]">Adaylar</div>
-          {result.candidates.map((c, i) => <CandidateRow key={c.barcode} candidate={c} rank={i + 1} maxScore={maxScore} />)}
+          <div className="border-b border-[#92918B]/20 bg-[#FAF8F5] px-3 py-2 text-[12px] text-[#72706B]">Adaylar — doğru barkodu seçin</div>
+          {result.candidates.map((c, i) => {
+            const isSelected = selectedBarcode === c.barcode;
+            return (
+              <button
+                key={c.barcode}
+                onClick={() => setSelectedBarcode(c.barcode)}
+                className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
+                  isSelected ? "bg-green-50" : "hover:bg-[#FAF8F5]"
+                } ${i < result.candidates.length - 1 ? "border-b border-[#92918B]/10" : ""}`}
+              >
+                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] ${isSelected ? "bg-green-200 text-green-800" : "bg-[#FAF8F5] text-[#72706B]"}`}>
+                  {isSelected ? <Check className="h-3 w-3" /> : i + 1}
+                </span>
+                <span className={`min-w-[120px] font-mono text-[14px] ${isSelected ? "font-semibold text-green-800" : "text-[#27251E]"}`}>{c.barcode}</span>
+                <span className="text-[12px] text-[#72706B]">{c.barcode_type}</span>
+                {c.valid_checksum && <span className="text-[12px] text-green-600">✓ Kontrol</span>}
+                <div className="ml-auto flex w-[100px] items-center gap-2">
+                  <div className="h-1.5 flex-1 rounded-full bg-[#E5E4E0]">
+                    <div className="h-1.5 rounded-full bg-[#27251E]" style={{ width: pct(c.score / maxScore) }} />
+                  </div>
+                  <span className="w-8 text-right text-[11px] text-[#72706B]">{pct(c.score)}</span>
+                </div>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setSelectedBarcode(null)}
+            className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${selectedBarcode === null ? "bg-red-50" : "hover:bg-[#FAF8F5]"}`}
+          >
+            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] ${selectedBarcode === null ? "bg-red-200 text-red-800" : "bg-[#FAF8F5] text-[#72706B]"}`}>
+              {selectedBarcode === null ? <Check className="h-3 w-3" /> : "—"}
+            </span>
+            <span className={`text-[14px] ${selectedBarcode === null ? "font-semibold text-red-700" : "text-[#92918B]"}`}>Barkod yok / Eşleşme yok</span>
+          </button>
         </div>
       )}
       <ModelOutput raw={result.raw_model_output} />
