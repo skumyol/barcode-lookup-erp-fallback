@@ -449,7 +449,7 @@ export default function Home() {
             </div>
             {activeTab === "search" ? (
               <div className="rounded-lg bg-[#FAF8F5] p-3">
-                <div className="flex items-center gap-3"><Search className="h-5 w-5 text-[#72706B]" /><input className="min-h-[48px] flex-1 border-0 bg-transparent pl-4 pr-3 text-[16px] outline-none" placeholder="DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24" value={productName} onChange={(e) => setProductName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} /><button className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27251E] text-white" onClick={() => void run()} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button></div>
+                <div className="flex items-center gap-3"><Search className="h-5 w-5 text-[#72706B]" /><input className="min-h-[48px] flex-1 border-0 bg-transparent pl-4 pr-3 text-[16px] outline-none" placeholder="DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24" value={productName} onChange={(e) => setProductName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} /><button className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27251E] text-white" onClick={() => void run()} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button>{results.length > 0 && <button onClick={() => { setResults([]); setRaw(null); setError(null); setProductName(""); }} className="flex h-9 w-9 items-center justify-center rounded-full border border-[#92918B]/30 text-[#72706B] hover:border-[#27251E] hover:text-[#27251E] transition-colors" title="Temizle"><X className="h-4 w-4" /></button>}</div>
                 <div className="mt-3 flex flex-col gap-2 border-t border-[#92918B]/20 pt-3">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full bg-[#27251E] px-2 py-0.5 text-[12px] text-white">{compare ? "Tümünü karşılaştır" : MODE_LABELS[mode]}</span>
@@ -531,9 +531,10 @@ export default function Home() {
                   <div className="flex items-center gap-2 text-[16px] font-medium text-[#27251E]"><FileText className="h-5 w-5" />Fatura Özeti</div>
                   <button
                     onClick={() => { setInvoiceResult(null); setInvoiceFile(null); setSelectedBarcodes({}); setExpandedRows(new Set()); }}
-                    className="flex items-center gap-1 rounded-md border border-[#92918B]/20 px-2 py-1 text-[12px] text-[#72706B] hover:border-[#27251E] hover:text-[#27251E] transition-colors"
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-[#92918B]/20 text-[#72706B] hover:border-[#27251E] hover:text-[#27251E] transition-colors"
+                    title="Temizle"
                   >
-                    <X className="h-3 w-3" />Temizle
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-[14px]">
@@ -691,17 +692,7 @@ export default function Home() {
             <div className="space-y-3">
               {activeTab === "search" && (
                 results.length ? (
-                  <>
-                    <div className="flex items-center justify-end">
-                      <button
-                        onClick={() => { setResults([]); setRaw(null); setError(null); setProductName(""); }}
-                        className="flex items-center gap-1 rounded-md border border-[#92918B]/20 px-2 py-1 text-[12px] text-[#72706B] hover:border-[#27251E] hover:text-[#27251E] transition-colors"
-                      >
-                        <X className="h-3 w-3" />Temizle
-                      </button>
-                    </div>
-                    {results.map((r) => <Result key={r.mode} result={r} />)}
-                  </>
+                  results.map((r) => <Result key={r.mode} result={r} />)
                 ) : (
                   <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-[#92918B]/20 text-[14px] text-[#72706B]">Henüz arama yapılmadı.</div>
                 )
