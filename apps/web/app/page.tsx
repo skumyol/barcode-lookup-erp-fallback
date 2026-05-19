@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Barcode, Check, Clock, Copy, FileText, Loader2, Search, Send, Upload, X } from "lucide-react";
+import { AlertCircle, Barcode, Check, Copy, FileText, Loader2, Search, Send, Upload, X } from "lucide-react";
 import JsBarcode from "jsbarcode";
 
 type PipelineEvent = { stage: string; status: string; detail?: string | null; score?: number | null; latency_ms?: number | null };
@@ -81,29 +81,6 @@ function ConfidenceBar({ value }: { value: number }) {
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-white">
         <div className="h-full rounded-full bg-[#27251E] transition-all duration-700 ease-out" style={{ width: `${percentage}%` }} />
-      </div>
-    </div>
-  );
-}
-
-function PipelineStep({ event }: { event: PipelineEvent }) {
-  const statusIcon = (() => {
-    const s = event.status.toLowerCase();
-    if (s.includes("success") || s.includes("ok")) return <Check className="h-3.5 w-3.5 text-[#27251E]" />;
-    if (s.includes("fail") || s.includes("error")) return <X className="h-3.5 w-3.5 text-[#92918B]" />;
-    if (s.includes("process") || s.includes("run") || s.includes("ing")) return <Loader2 className="h-3.5 w-3.5 animate-spin text-[#72706B]" />;
-    return <Clock className="h-3.5 w-3.5 text-[#92918B]" />;
-  })();
-  return (
-    <div className="flex items-start gap-3 border-b border-[#92918B]/20 px-3 py-2 text-[14px] last:border-b-0">
-      <div className="mt-0.5 shrink-0">{statusIcon}</div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between">
-          <span className="text-[#27251E]">{event.stage}</span>
-          <span className="text-[12px] text-[#72706B]">{event.status}</span>
-        </div>
-        {event.detail && <div className="mt-1 text-[12px] text-[#92918B]">{event.detail}</div>}
-        {event.latency_ms != null && <div className="mt-1 text-[12px] text-[#92918B]">{event.latency_ms}ms</div>}
       </div>
     </div>
   );
@@ -250,10 +227,6 @@ function Result({ result }: { result: LookupResponse }) {
           <div className="text-[14px] text-[#27251E]">{result.notes}</div>
         </div>
       )}
-      <div className="mt-4 rounded-lg border border-[#92918B]/20">
-        <div className="border-b border-[#92918B]/20 bg-[#FAF8F5] px-3 py-2 text-[12px] text-[#72706B]">Süreç</div>
-        {result.pipeline.map((e, i) => <PipelineStep key={i} event={e} />)}
-      </div>
       {result.candidates.length > 0 && (
         <div className="mt-4 rounded-lg border border-[#92918B]/20">
           <div className="border-b border-[#92918B]/20 bg-[#FAF8F5] px-3 py-2 text-[12px] text-[#72706B]">Adaylar — doğru barkodu seçin</div>
