@@ -611,7 +611,25 @@ export default function Home() {
             </div>
           )}
           <div className="mt-8 grid grid-cols-[1fr_360px] gap-4">
-            <div className="space-y-3">{activeTab === "search" && (results.length ? results.map((r) => <Result key={r.mode} result={r} />) : <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-[#92918B]/20 text-[14px] text-[#72706B]">Henüz arama yapılmadı.</div>)}</div>
+            <div className="space-y-3">
+              {activeTab === "search" && (
+                results.length ? (
+                  <>
+                    <div className="flex items-center justify-end">
+                      <button
+                        onClick={() => { setResults([]); setRaw(null); setError(null); setProductName(""); }}
+                        className="flex items-center gap-1 rounded-md border border-[#92918B]/20 px-2 py-1 text-[12px] text-[#72706B] hover:border-[#27251E] hover:text-[#27251E] transition-colors"
+                      >
+                        <X className="h-3 w-3" />Temizle
+                      </button>
+                    </div>
+                    {results.map((r) => <Result key={r.mode} result={r} />)}
+                  </>
+                ) : (
+                  <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-[#92918B]/20 text-[14px] text-[#72706B]">Henüz arama yapılmadı.</div>
+                )
+              )}
+            </div>
             <div className="rounded-2xl border border-[#92918B]/20 p-3"><div className="mb-3 text-[14px] text-[#72706B]">Ham JSON</div><pre className="max-h-[620px] overflow-auto whitespace-pre-wrap rounded-lg bg-[#FAF8F5] p-3 text-[12px] leading-5">{raw ? JSON.stringify(raw, null, 2) : "{ }"}</pre></div>
           </div>
         </div>
