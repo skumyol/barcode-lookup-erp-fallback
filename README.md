@@ -1,55 +1,112 @@
-# Barcode Lookup with ERP Fallback
+# Barkod Arama Sistemi (Barcode Lookup with ERP Fallback)
 
-Product barcode lookup via online search, LLM web search, and optional ERP fallback.
+Türkiye pazarına özel, çevrimiçi arama + LLM web arama + isteğe bağlı ERP entegrasyonu ile ürün barkodu bulma sistemi.
 
 ```text
-product_name
-→ query ERP first (optional)
-→ if ERP product exists, return ERP barcode
-→ if ERP product does not exist, run external barcode lookup pipeline
-→ return JSON with source, confidence, candidates, pipeline trace, and visual barcode
+ürün_adı
+→ Önce ERP'de ara (isteğe bağlı)
+→ ERP'de ürün varsa ERP barkodunu döndür
+→ Yoksa çevrimiçi barkod arama sürecini çalıştır
+→ JSON/XML olarak kaynak, güven skoru, adaylar, süreç izi ve görsel barkod döndür
 ```
 
-## Modes
+## Özellikler
 
-| Mode | Search | LLM | Description |
-|------|--------|-----|-------------|
-| `rule_based` | External provider | No | Regex extraction + deterministic scoring from search results |
-| `deepseek_judge` | External provider | Yes | Search first, then DeepSeek picks the best candidate |
-| `openrouter_web_search` | LLM-native | Yes | OpenRouter searches the web directly and returns a barcode |
-| `qwen_web_search` | LLM-native | Yes | Qwen with built-in web search tool |
+- **Türkçe İnternet Araması**: Tüm modeller Türkiye odaklı web araması yapar
+- **4 Arama Modu**: Kural tabanlı, DeepSeek Yargıç, OpenRouter Web Arama, Qwen Web Arama
+- **e-Fatura Desteği**: UBL formatında e-fatura XML'i yükleyip tüm ürünlerin barkodlarını otomatik bulma
+- **XML Giriş/Çıkış**: Tüm API uç noktaları hem JSON hem XML destekler
+- **Görsel Barkod**: Bulunan barkodlar otomatik olarak taranabilir barkod görseli olarak gösterilir
+- **ERP Entegrasyonu**: SQL veritabanı bağlantısı ile dahili ürün veritabanı araması
 
-**Default:** `deepseek_judge` — searches the Turkish internet and uses DeepSeek to pick the best barcode candidate.
+## Arama Modları
 
-**Note:** `rule_based` and `deepseek_judge` require a real `SEARCH_PROVIDER` (serper, google_cse, or serpapi) with API keys. `openrouter_web_search` and `qwen_web_search` use LLM-native web search and do not need an external search provider.
+| Mod | Arama Kaynağı | LLM | Açıklama |
+|-----|---------------|-----|----------|
+| `rule_based` | Harici arama sağlayıcı | Hayır | Regex çıkarma + belirleyici puanlama |
+| `deepseek_judge` | Harici arama sağlayıcı | Evet | Önce ara, sonra DeepSeek en iyi adayı seçsin |
+| `openrouter_web_search` | LLM-natif | Evet | OpenRouter doğrudan web araması yapar |
+| `qwen_web_search` | LLM-natif | Evet | Qwen dahili web arama aracı |
 
-## Quick Start (Local Dev)
+**Varsayılan:** `deepseek_judge` — Türkçe interneti arar ve DeepSeek en iyi barkod adayını seçer.
+
+**Not:** `rule_based` ve `deepseek_judge` modları için `SEARCH_PROVIDER` (serper/google_cse/serpapi) API anahtarı gerekir. `openrouter_web_search` ve `qwen_web_search` harici arama sağlayıcısı gerektirmez.
+
+## Hızlı Başlangıç (Yerel Geliştirme)
 
 ```bash
-# 1. Configure environment
+# 1. Ortam değişkenlerini yapılandır
 cp apps/api/.env.example apps/api/.env
-# Edit apps/api/.env — add your API keys
+# apps/api/.env dosyasını düzenleyin — API anahtarlarınızı ekleyin
 
-# 2. Start everything
+# 2. Her şeyi başlatın
 ./run_dev.sh
 ```
 
-The dev script starts API on port 9001 and web on port 3001.
+Geliştirme betiği API'yi 9001 portunda, web'i 3001 portunda başlatır.
 
-## API Reference
+## Ön Uç (Frontend) Kullanım Kılavuzu
 
-Base URL: `http://localhost:9000` (production) or `http://localhost:9001` (dev)
+Web arayüzüne `http://localhost:3001` adresinden erişebilirsiniz. Arayüzde iki ana sekme bulunur:
 
-All endpoints accept **JSON** (default) and **XML** (`Content-Type: application/xml`).
-All endpoints can return **XML** when `Accept: application/xml` is sent.
+### 1. Tekli Arama Sekmesi
+
+Bu sekme tek bir ürün için barkod aramanızı sağlar.
+
+**Kullanım adımları:**
+1. **Ürün adı girin** — Örneğin: `Ülker Çokoprens` veya `DORE SADE KRE.DOL.ÇİK.BİSK.86Gx24`
+2. **Arama şeklini ayarlayın** — "Ürünü nasıl arayalım?" alanına istediğiniz sorgu kelimesini yazın (varsayılan: `barkodu nedir`)
+3. **Mod seçin** — Sol panelden 4 moddan birini seçin
+4. **Aratın** — Arama butonuna tıklayın veya Enter tuşuna basın
+
+**Arama önizlemesi:** Ürün adı girildikçe altta canlı olarak arama cümlesini görebilirsiniz:
+```
+Arama: Ülker Çokoprens barkodu nedir
+```
+
+**Sonuç ekranı:**
+- **Barkod** ve görsel barkod görseli (jsbarcode ile otomatik oluşturulur)
+- **Güven skoru** — 0-1 arası eşleşme güveni
+- **Durum** — Eşleşti / Bulunamadı / İnceleme / Hata
+- **Adaylar** — Bulunan tüm barkod adayları puanlarıyla
+- **Süreç** — Adım adım arama süreci (mod seçimi → sorgu oluşturma → aday çıkarma → LLM değerlendirme)
+- **Ham JSON** — Sağ panelde ham API yanıtı
+
+**Karşılaştırma Modu:** Sağ üstteki "Karşılaştırma kapalı/açık" butonu ile tüm 4 modu aynı anda çalıştırıp sonuçlarını yan yana karşılaştırabilirsiniz.
+
+### 2. e-Fatura Yükle Sekmesi
+
+UBL formatındaki e-fatura XML dosyalarını sürükleyip bırakarak veya tıklayarak seçerek tüm ürünlerin barkodlarını otomatik bulabilirsiniz.
+
+**Kullanım adımları:**
+1. **e-Fatura XML yükle** — `.xml` dosyasını sürükleyip bırakın veya tıklayarak seçin
+2. **Dosya bilgisi** — Seçilen dosyanın adı ve boyutu gösterilir
+3. **Barkodları Bul** butonuna tıklayın
+
+**Sonuç ekranı:**
+- **Fatura Özeti** — Fatura no, tarih, gönderen, alıcı, toplam tutar, KDV
+- **Özet rozetleri** — Eşleşti / Bulunamadı / Mevcut Barkod sayıları
+- **Ürün tablosu** — Her ürün için:
+  - Sıra no, ürün adı, miktar, birim fiyat
+  - **Mevcut Barkod** — Faturada zaten yazan barkod
+  - **Bulunan Barkod** — Sistem tarafından bulunan barkod
+  - **Güven** — Eşleşme güven yüzdesi
+  - **Durum** — Eşleşti / Bulunamadı / İnceleme / Hata
+
+## API Referansı
+
+Temel URL: `http://localhost:9000` (prodüksiyon) veya `http://localhost:9001` (geliştirme)
+
+Tüm uç noktalar **JSON** (varsayılan) ve **XML** (`Content-Type: application/xml`) kabul eder.
+Tüm uç noktalar `Accept: application/xml` gönderildiğinde **XML** döndürebilir.
 
 ---
 
-### `POST /lookup`
+### `POST /lookup` — Tek Ürün Barkod Arama
 
-Find the barcode for a product name.
+Bir ürün adı için barkod bulur.
 
-**JSON Request:**
+#### JSON İstek (curl)
 
 ```bash
 curl -X POST http://localhost:9000/lookup \
@@ -61,7 +118,15 @@ curl -X POST http://localhost:9000/lookup \
   }'
 ```
 
-**XML Request:**
+#### JSON İstek — Sadece Zorunlu Alan
+
+```bash
+curl -X POST http://localhost:9000/lookup \
+  -H "Content-Type: application/json" \
+  -d '{"product_name": "Ülker Çokoprens"}'
+```
+
+#### XML İstek (curl)
 
 ```bash
 curl -X POST http://localhost:9000/lookup \
@@ -74,7 +139,7 @@ curl -X POST http://localhost:9000/lookup \
   </LookupRequest>'
 ```
 
-**XML Response** (add `Accept: application/xml`):
+#### XML Yanıt Alma (curl)
 
 ```bash
 curl -X POST http://localhost:9000/lookup \
@@ -83,7 +148,19 @@ curl -X POST http://localhost:9000/lookup \
   -d '{"product_name": "Ülker Çokoprens"}'
 ```
 
-**Example JSON Response:**
+#### Yanıt Alanları
+
+| Alan | Türkçe Açıklama |
+|------|-----------------|
+| `barcode` | Bulunan barkod (bulunamazsa null) |
+| `confidence` | Güven skoru (0.0 ile 1.0 arası) |
+| `status` | `matched` (eşleşti), `review` (inceleme), `not_found` (bulunamadı), `error` (hata) |
+| `candidates` | Bulunan tüm barkod adayları puanlarıyla |
+| `pipeline` | Arama sürecinin adım adım izi |
+| `raw_model_output` | LLM yanıtı (LLM kullanılan modlarda) |
+| `source` | Kaynak: `online_search`, `erp`, `online_search+llm` |
+
+#### Örnek JSON Yanıt
 
 ```json
 {
@@ -106,34 +183,27 @@ curl -X POST http://localhost:9000/lookup \
   "status": "matched",
   "source": "online_search",
   "pipeline": [
-    {"stage": "mode", "status": "selected", "detail": "deepseek_judge: will run LLM judge on candidates."},
-    {"stage": "query_build", "status": "completed", "detail": "Query variant 1/5 produced 5 candidate(s)."},
-    {"stage": "candidate_extraction", "status": "completed", "detail": "Extracted 5 barcode candidate(s).", "score": 0.815},
-    {"stage": "llm_judge", "status": "matched", "detail": "DeepSeek: Highest score with strong evidence from multiple sources including exact product name match and valid checksum.", "score": 0.815}
+    {"stage": "mode", "status": "selected", "detail": "deepseek_judge: adaylara LLM değerlendirmesi yapılacak."},
+    {"stage": "query_build", "status": "completed", "detail": "Sorgu varyantı 1/5, 5 aday üretti."},
+    {"stage": "candidate_extraction", "status": "completed", "detail": "5 barkod adayı çıkarıldı.", "score": 0.815},
+    {"stage": "llm_judge", "status": "matched", "detail": "DeepSeek: Birden fazla kaynaktan güçlü kanıtla en yüksek skorlu eşleşme.", "score": 0.815}
   ],
   "raw_model_output": {
     "barcode": "8690504007807",
     "confidence": 0.815,
     "status": "matched",
-    "reason": "Highest score with strong evidence from multiple sources including exact product name match and valid checksum."
+    "reason": "Birden fazla kaynaktan güçlü kanıt, tam ürün adı eşleşmesi ve geçerli kontrol toplamı."
   }
 }
 ```
 
-| Field | Description |
-|-------|-------------|
-| `barcode` | The found barcode (null if not found) |
-| `confidence` | Confidence score (0.0 to 1.0) |
-| `status` | `matched`, `review`, `not_found`, or `error` |
-| `candidates` | All found candidates with scores |
-| `pipeline` | Step-by-step trace of the lookup |
-| `raw_model_output` | Raw LLM response (when LLM was used) |
-
 ---
 
-### `POST /compare`
+### `POST /compare` — Mod Karşılaştırma
 
-Run the same product through multiple modes and compare results.
+Aynı ürünü birden fazla modda çalıştırıp sonuçları karşılaştırır.
+
+#### JSON İstek (curl)
 
 ```bash
 curl -X POST http://localhost:9000/compare \
@@ -145,7 +215,7 @@ curl -X POST http://localhost:9000/compare \
   }'
 ```
 
-**XML Request:**
+#### XML İstek (curl)
 
 ```bash
 curl -X POST http://localhost:9000/compare \
@@ -157,21 +227,89 @@ curl -X POST http://localhost:9000/compare \
       <mode>rule_based</mode>
       <mode>deepseek_judge</mode>
       <mode>openrouter_web_search</mode>
+      <mode>qwen_web_search</mode>
     </modes>
   </CompareRequest>'
 ```
 
 ---
 
-### `GET /health`
+### `POST /invoice/lookup` — e-Fatura Barkod Arama
 
-Check API health and configuration.
+UBL formatında e-fatura XML dosyası yükleyip tüm ürünlerin barkodlarını bulur.
+
+#### Dosya Yükleme (curl)
+
+```bash
+curl -X POST http://localhost:9000/invoice/lookup \
+  -F "file=@fatura.xml" \
+  -F "mode=deepseek_judge" \
+  -F "query_word=barkodu nedir"
+```
+
+#### XML Yanıt Alma (curl)
+
+```bash
+curl -X POST http://localhost:9000/invoice/lookup \
+  -H "Accept: application/xml" \
+  -F "file=@fatura.xml" \
+  -F "mode=deepseek_judge"
+```
+
+#### Yanıt Yapısı
+
+```json
+{
+  "invoice": {
+    "invoice_id": "JHB2026000009138",
+    "issue_date": "2026-05-04",
+    "supplier_name": "DİLEK GIDA ÜRETİM VE PAZARLAMA TİCARET A.Ş",
+    "customer_name": "EKER AKARYAKIT A.Ş.",
+    "total_amount": "6633.60",
+    "tax_total": "1010.18",
+    "currency": "TRY"
+  },
+  "lines": [
+    {
+      "line_number": 1,
+      "product_name": "7Days Croissant Kakao Kremalı 24Adtx60g",
+      "quantity": "10.00000000",
+      "unit_price": "663.36000000",
+      "line_total": "6633.6000000000000000",
+      "existing_barcode": "7622202050947",
+      "existing_seller_id": "4310644",
+      "found_barcode": "7622202050947",
+      "found_confidence": 0.85,
+      "found_status": "matched",
+      "found_source": "online_search",
+      "candidates": [...],
+      "pipeline": [...]
+    }
+  ],
+  "summary": {
+    "total_lines": 1,
+    "lines_with_existing_barcode": 1,
+    "lines_with_found_barcode": 1,
+    "lines_matched": 1,
+    "lines_not_found": 0,
+    "lines_error": 0
+  },
+  "mode_used": "deepseek_judge",
+  "query_word_used": "barkodu nedir"
+}
+```
+
+---
+
+### `GET /health` — Sistem Durumu
+
+API durumunu ve yapılandırmasını kontrol eder.
 
 ```bash
 curl http://localhost:9000/health
 ```
 
-**Response:**
+**Yanıt:**
 
 ```json
 {
@@ -185,34 +323,32 @@ curl http://localhost:9000/health
 
 ---
 
-### `GET /modes`
+### `GET /modes` — Mevcut Modlar
 
-List available lookup modes and their capabilities.
+Kullanılabilir arama modlarını ve yeteneklerini listeler.
 
 ```bash
 curl http://localhost:9000/modes
 ```
 
-**Response:**
+**Yanıt:**
 
 ```json
 {
   "modes": [
-    {"id": "rule_based", "label": "Rule Based", "uses_search": true, "uses_llm": false},
-    {"id": "deepseek_judge", "label": "DeepSeek Judge", "uses_search": true, "uses_llm": true},
-    {"id": "openrouter_web_search", "label": "OpenRouter Web Search", "uses_search": true, "uses_llm": true},
-    {"id": "qwen_web_search", "label": "Qwen Web Search", "uses_search": true, "uses_llm": true}
+    {"id": "rule_based", "label": "Kural Tabanlı", "uses_search": true, "uses_llm": false},
+    {"id": "deepseek_judge", "label": "DeepSeek Yargıç", "uses_search": true, "uses_llm": true},
+    {"id": "openrouter_web_search", "label": "OpenRouter Web Arama", "uses_search": true, "uses_llm": true},
+    {"id": "qwen_web_search", "label": "Qwen Web Arama", "uses_search": true, "uses_llm": true}
   ]
 }
 ```
 
 ---
 
-### Debug Endpoints
+### Hata Ayıklama Uç Noktaları
 
-#### `POST /search/test`
-
-Test a search provider directly.
+#### `POST /search/test` — Arama Sağlayıcı Testi
 
 ```bash
 curl -X POST http://localhost:9000/search/test \
@@ -220,9 +356,7 @@ curl -X POST http://localhost:9000/search/test \
   -d '{"query": "Ülker Çokoprens barkodu nedir", "provider": "serper", "max_results": 5}'
 ```
 
-#### `POST /debug/extract-barcodes`
-
-Extract barcodes from any text.
+#### `POST /debug/extract-barcodes` — Barkod Çıkarma
 
 ```bash
 curl -X POST http://localhost:9000/debug/extract-barcodes \
@@ -230,9 +364,7 @@ curl -X POST http://localhost:9000/debug/extract-barcodes \
   -d '{"text": "Ülker Çokoprens barkod: 8690504007807"}'
 ```
 
-#### `POST /debug/score-candidates`
-
-Score barcode candidates from search results.
+#### `POST /debug/score-candidates` — Aday Puanlama
 
 ```bash
 curl -X POST http://localhost:9000/debug/score-candidates \
@@ -247,50 +379,51 @@ curl -X POST http://localhost:9000/debug/score-candidates \
 
 ---
 
-## Production Deploy (VPS / Docker)
+## Prodüksiyon Kurulumu (VPS / Docker)
 
-### Prerequisites
+### Gereksinimler
 
-- Docker & Docker Compose installed on the VPS
-- Your API keys configured in `apps/api/.env`
+- VPS'te Docker ve Docker Compose kurulu
+- `apps/api/.env` dosyasında API anahtarlarınız yapılandırılmış
 
-### Step 1: Configure
+### Adım 1: Yapılandırma
 
 ```bash
 cp apps/api/.env.example apps/api/.env
-# Edit apps/api/.env and add your real API keys
+# apps/api/.env dosyasını düzenleyin ve gerçek API anahtarlarınızı ekleyin
 ```
 
-Key variables to set:
-- `OPENROUTER_API_KEY` — Required for default mode
-- `DASHSCOPE_API_KEY` — Required for Qwen mode
-- `DEEPSEEK_API_KEY` — Required for DeepSeek judge mode
-- `CORS_ORIGINS` — Set to your domain for production (e.g. `https://yourdomain.com`)
+Ayarlanması gereken anahtar değişkenler:
+- `OPENROUTER_API_KEY` — OpenRouter modu için gerekli
+- `DASHSCOPE_API_KEY` — Qwen modu için gerekli
+- `DEEPSEEK_API_KEY` — DeepSeek yargıç modu için gerekli
+- `SERPER_API_KEY` — DeepSeek ve kural tabanlı modlar için gerekli (harici arama sağlayıcısı)
+- `CORS_ORIGINS` — Prodüksiyon için alan adınız (örn: `https://sirketiniz.com`)
 
-### Step 2: Deploy
+### Adım 2: Kurulum
 
 ```bash
 ./run_prod.sh
 ```
 
-This builds and starts both services via Docker Compose:
+Bu Docker Compose ile her iki servisi de derler ve başlatır:
 - API: http://localhost:9000
 - Web: http://localhost:3000
 
-### Step 3: Verify
+### Adım 3: Doğrulama
 
 ```bash
 ./run_prod.sh --check
 ```
 
-### Step 4: Reverse Proxy (Recommended)
+### Adım 4: Ters Proxy (Önerilir)
 
-For a customer-facing demo, put Nginx or Traefik in front:
+Müşteriye yönelik demo için Nginx veya Traefik kullanın:
 
 ```nginx
 server {
     listen 80;
-    server_name yourdomain.com;
+    server_name sirketiniz.com;
 
     location / {
         proxy_pass http://localhost:3000;
@@ -306,42 +439,58 @@ server {
 }
 ```
 
-If using a reverse proxy on the same domain, update the web build:
+Aynı alan adında ters proxy kullanıyorsanız web derlemesi:
 
 ```bash
-NEXT_PUBLIC_API_URL=https://yourdomain.com/api docker compose up --build -d
+NEXT_PUBLIC_API_URL=https://sirketiniz.com/api docker compose up --build -d
 ```
 
-### Stop
+### Durdurma
 
 ```bash
 ./run_prod.sh --down
 ```
 
-## Environment Variables
+---
 
-See `apps/api/.env.example` for the full list. Key variables:
+## Ortam Değişkenleri
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DEFAULT_MODE` | Default lookup mode | `deepseek_judge` |
-| `OPENROUTER_API_KEY` | OpenRouter API key | (empty) |
-| `OPENROUTER_SEARCH_MODEL` | Model for web search | `qwen/qwen3.6-flash` |
-| `OPENROUTER_JUDGE_MODEL` | Model for candidate judging | `deepseek/deepseek-v4-flash` |
-| `DASHSCOPE_API_KEY` | Alibaba DashScope (Qwen) key | (empty) |
-| `DEEPSEEK_API_KEY` | DeepSeek API key | (empty) |
-| `CORS_ORIGINS` | Allowed CORS origins | `*` |
-| `ERP_MODE` | ERP mode: mock or sql | `mock` |
-| `SEARCH_PROVIDER` | External search: mock/serper/google_cse/serpapi | `mock` |
+Tam liste için `apps/api/.env.example` dosyasına bakın. Ana değişkenler:
 
-## SQL ERP Integration
+| Değişken | Açıklama | Varsayılan |
+|----------|----------|------------|
+| `DEFAULT_MODE` | Varsayılan arama modu | `deepseek_judge` |
+| `QUERY_WORD` | Varsayılan sorgu kelimesi | `barkodu nedir` |
+| `OPENROUTER_API_KEY` | OpenRouter API anahtarı | (boş) |
+| `OPENROUTER_SEARCH_MODEL` | Web arama modeli | `qwen/qwen3.6-flash` |
+| `OPENROUTER_JUDGE_MODEL` | Aday değerlendirme modeli | `deepseek/deepseek-v4-flash` |
+| `DASHSCOPE_API_KEY` | Alibaba DashScope (Qwen) anahtarı | (boş) |
+| `DEEPSEEK_API_KEY` | DeepSeek API anahtarı | (boş) |
+| `SERPER_API_KEY` | Serper.dev arama anahtarı | (boş) |
+| `CORS_ORIGINS` | İzin verilen CORS kökenleri | `*` |
+| `ERP_MODE` | ERP modu: mock veya sql | `mock` |
+| `SEARCH_PROVIDER` | Harici arama: mock/serper/google_cse/serpapi | `mock` |
+| `SEARCH_LOCALE_GL` | Arama coğrafi konumu | `tr` |
+| `SEARCH_LOCALE_HL` | Arama dili | `tr` |
+| `MIN_CONFIDENCE` | Minimum eşleşme güveni | `0.85` |
+| `ENABLE_SEARCH_CACHE` | Arama önbelleği | `true` |
 
-Set:
+---
+
+## SQL ERP Entegrasyonu
+
+Dahili ürün veritabanınızı bağlamak için:
 
 ```env
 ERP_MODE="sql"
-ERP_DATABASE_URL="postgresql+asyncpg://user:password@host:5432/db"
+ERP_DATABASE_URL="postgresql+asyncpg://kullanici:sifre@host:5432/veritabani"
 ERP_SQL_QUERY="SELECT product_name, barcode, erp_code, supplier_code FROM products WHERE lower(product_name)=lower(:product_name) LIMIT 1"
 ```
 
-The query must accept `:product_name` and should return `barcode` and `product_name`.
+Sorgu `:product_name` parametresini kabul etmeli ve `barcode` ile `product_name` döndürmelidir.
+
+---
+
+## Lisans
+
+MIT
