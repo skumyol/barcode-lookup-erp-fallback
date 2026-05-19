@@ -469,7 +469,15 @@ export default function Home() {
           {invoiceResult && (
             <div className="mx-auto mt-6 max-w-5xl">
               <div className="mb-4 rounded-lg border border-[#92918B]/20 bg-white p-4">
-                <div className="mb-3 flex items-center gap-2 text-[16px] font-medium text-[#27251E]"><FileText className="h-5 w-5" />Fatura Özeti</div>
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[16px] font-medium text-[#27251E]"><FileText className="h-5 w-5" />Fatura Özeti</div>
+                  <button
+                    onClick={() => { setInvoiceResult(null); setInvoiceFile(null); setSelectedBarcodes({}); setExpandedRows(new Set()); }}
+                    className="flex items-center gap-1 rounded-md border border-[#92918B]/20 px-2 py-1 text-[12px] text-[#72706B] hover:border-[#27251E] hover:text-[#27251E] transition-colors"
+                  >
+                    <X className="h-3 w-3" />Temizle
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2 text-[14px]">
                   <div className="text-[#72706B]">Fatura No: <span className="text-[#27251E]">{invoiceResult.invoice.invoice_id}</span></div>
                   <div className="text-[#72706B]">Tarih: <span className="text-[#27251E]">{invoiceResult.invoice.issue_date}</span></div>
