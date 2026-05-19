@@ -409,6 +409,18 @@ export default function Home() {
               </div>
             ) : (
               <div className="rounded-lg bg-[#FAF8F5] p-3">
+                <div className="mb-3 flex items-center gap-2">
+                  <label className="shrink-0 text-[12px] text-[#72706B]">Arama modeli:</label>
+                  <select
+                    value={mode}
+                    onChange={(e) => setMode(e.target.value)}
+                    className="flex-1 rounded-md border border-[#92918B]/20 bg-white px-2 py-1 text-[14px] text-[#27251E] outline-none focus:border-[#27251E]"
+                  >
+                    {MODES.map((m) => (
+                      <option key={m} value={m}>{MODE_LABELS[m]}</option>
+                    ))}
+                  </select>
+                </div>
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                   onDragLeave={() => setDragOver(false)}
@@ -436,7 +448,7 @@ export default function Home() {
                     className="mt-3 flex w-full items-center justify-center gap-2 rounded-md bg-[#27251E] px-4 py-2 text-[14px] text-white hover:bg-[#3a3832] disabled:opacity-50"
                   >
                     {invoiceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                    {invoiceLoading ? "Barkodlar aranıyor..." : "Barkodları Bul"}
+                    {invoiceLoading ? "Barkodlar aranıyor..." : `Barkodları Bul (${MODE_LABELS[mode]})`}
                   </button>
                 )}
               </div>
