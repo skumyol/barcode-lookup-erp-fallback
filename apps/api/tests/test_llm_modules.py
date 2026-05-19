@@ -40,18 +40,18 @@ class MockClient:
 @pytest.mark.asyncio
 async def test_deepseek_judge_skipped_without_key():
     with patch("app.llm.deepseek.settings") as s:
-        s.deepseek_api_key = ""
+        s.openrouter_api_key = ""
         result = await deepseek_judge("Prod", "q", [], [], [])
-        assert "DeepSeek API key not configured" in result.notes
+        assert "OpenRouter API key not configured" in result.notes
         assert result.status == "not_found"
 
 
 @pytest.mark.asyncio
 async def test_deepseek_judge_success_with_valid_barcode():
     with patch("app.llm.deepseek.settings") as s:
-        s.deepseek_api_key = "test-key"
-        s.deepseek_base_url = "https://api.test"
-        s.deepseek_model = "test-model"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_base_url = "https://api.test"
+        s.openrouter_deepseek_judge_model = "test-model"
         s.min_confidence = 0.85
 
         data = {
@@ -69,9 +69,9 @@ async def test_deepseek_judge_success_with_valid_barcode():
 @pytest.mark.asyncio
 async def test_deepseek_judge_rejects_invented_barcode():
     with patch("app.llm.deepseek.settings") as s:
-        s.deepseek_api_key = "test-key"
-        s.deepseek_base_url = "https://api.test"
-        s.deepseek_model = "test-model"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_base_url = "https://api.test"
+        s.openrouter_deepseek_judge_model = "test-model"
         s.min_confidence = 0.85
 
         data = {
@@ -88,9 +88,9 @@ async def test_deepseek_judge_rejects_invented_barcode():
 @pytest.mark.asyncio
 async def test_deepseek_judge_api_error():
     with patch("app.llm.deepseek.settings") as s:
-        s.deepseek_api_key = "test-key"
-        s.deepseek_base_url = "https://api.test"
-        s.deepseek_model = "test-model"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_base_url = "https://api.test"
+        s.openrouter_deepseek_judge_model = "test-model"
         s.min_confidence = 0.85
 
         class FailingClient:
@@ -102,7 +102,7 @@ async def test_deepseek_judge_api_error():
         with patch("httpx.AsyncClient", return_value=FailingClient()):
             candidates = [BarcodeCandidate(barcode="8690504008699", score=0.9)]
             result = await deepseek_judge("Prod", "q", candidates, [], [])
-            assert "DeepSeek API error" in result.notes
+            assert "OpenRouter (DeepSeek) API error" in result.notes
 
 
 # ── OpenRouter tests ──
@@ -224,9 +224,9 @@ async def test_openrouter_web_search_api_error():
 @pytest.mark.asyncio
 async def test_qwen_web_search_api_error():
     with patch("app.llm.qwen.settings") as s:
-        s.dashscope_api_key = "test-key"
-        s.qwen_model = "qwen-test"
-        s.qwen_responses_base_url = "https://api.test"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_qwen_search_model = "qwen-test"
+        s.openrouter_base_url = "https://api.test"
 
         class FailingClient:
             async def __aenter__(self):
@@ -237,7 +237,7 @@ async def test_qwen_web_search_api_error():
         with patch("httpx.AsyncClient", return_value=FailingClient()):
             result = await qwen_web_search("Prod", "q")
             assert result.status == "error"
-            assert "Qwen web search error" in result.notes
+            assert "OpenRouter (Qwen) web search error" in result.notes
 
 
 @pytest.mark.asyncio
@@ -263,19 +263,19 @@ async def test_openrouter_web_search_no_barcode_in_response():
 @pytest.mark.asyncio
 async def test_qwen_web_search_no_key():
     with patch("app.llm.qwen.settings") as s:
-        s.dashscope_api_key = ""
-        s.qwen_responses_base_url = "https://test"
+        s.openrouter_api_key = ""
+        s.openrouter_base_url = "https://test"
         result = await qwen_web_search("Prod", "q")
         assert result.status == "error"
-        assert "DASHSCOPE_API_KEY" in result.pipeline[0].detail
+        assert "OPENROUTER_API_KEY" in result.pipeline[0].detail
 
 
 @pytest.mark.asyncio
 async def test_qwen_web_search_success():
     with patch("app.llm.qwen.settings") as s:
-        s.dashscope_api_key = "test-key"
-        s.qwen_model = "qwen-test"
-        s.qwen_responses_base_url = "https://api.test"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_qwen_search_model = "qwen-test"
+        s.openrouter_base_url = "https://api.test"
         s.min_confidence = 0.85
 
         data = {
@@ -291,9 +291,9 @@ async def test_qwen_web_search_success():
 @pytest.mark.asyncio
 async def test_qwen_web_search_empty_output():
     with patch("app.llm.qwen.settings") as s:
-        s.dashscope_api_key = "test-key"
-        s.qwen_model = "qwen-test"
-        s.qwen_responses_base_url = "https://api.test"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_qwen_search_model = "qwen-test"
+        s.openrouter_base_url = "https://api.test"
         s.min_confidence = 0.85
 
         data = {"choices": [{"message": {"content": ""}}]}
@@ -309,18 +309,18 @@ async def test_qwen_web_search_empty_output():
 @pytest.mark.asyncio
 async def test_qwen_judge_skipped_without_key():
     with patch("app.llm.qwen_judge.settings") as s:
-        s.dashscope_api_key = ""
+        s.openrouter_api_key = ""
         result = await qwen_judge("Prod", "q", [], [], [])
-        assert "Qwen/DashScope API key not configured" in result.notes
+        assert "OpenRouter API key not configured" in result.notes
         assert result.status == "not_found"
 
 
 @pytest.mark.asyncio
 async def test_qwen_judge_success_with_valid_barcode():
     with patch("app.llm.qwen_judge.settings") as s:
-        s.dashscope_api_key = "test-key"
-        s.qwen_responses_base_url = "https://api.test"
-        s.qwen_model = "qwen-test"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_base_url = "https://api.test"
+        s.openrouter_qwen_judge_model = "qwen-test"
         s.min_confidence = 0.85
 
         data = {
@@ -338,9 +338,9 @@ async def test_qwen_judge_success_with_valid_barcode():
 @pytest.mark.asyncio
 async def test_qwen_judge_rejects_invented_barcode():
     with patch("app.llm.qwen_judge.settings") as s:
-        s.dashscope_api_key = "test-key"
-        s.qwen_responses_base_url = "https://api.test"
-        s.qwen_model = "qwen-test"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_base_url = "https://api.test"
+        s.openrouter_qwen_judge_model = "qwen-test"
         s.min_confidence = 0.85
 
         data = {
@@ -357,9 +357,9 @@ async def test_qwen_judge_rejects_invented_barcode():
 @pytest.mark.asyncio
 async def test_qwen_judge_api_error():
     with patch("app.llm.qwen_judge.settings") as s:
-        s.dashscope_api_key = "test-key"
-        s.qwen_responses_base_url = "https://api.test"
-        s.qwen_model = "qwen-test"
+        s.openrouter_api_key = "test-key"
+        s.openrouter_base_url = "https://api.test"
+        s.openrouter_qwen_judge_model = "qwen-test"
         s.min_confidence = 0.85
 
         class FailingClient:
@@ -371,7 +371,7 @@ async def test_qwen_judge_api_error():
         with patch("httpx.AsyncClient", return_value=FailingClient()):
             candidates = [BarcodeCandidate(barcode="8690504008699", score=0.9)]
             result = await qwen_judge("Prod", "q", candidates, [], [])
-            assert "Qwen judge error" in result.notes
+            assert "OpenRouter (Qwen) API error" in result.notes
 
 
 # ── Router tests ──

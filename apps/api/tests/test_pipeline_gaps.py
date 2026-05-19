@@ -57,11 +57,11 @@ async def test_lookup_openrouter_web_search_no_key():
 @pytest.mark.asyncio
 async def test_lookup_qwen_web_search_no_key():
     with patch("app.llm.qwen.settings") as s:
-        s.dashscope_api_key = ""
-        s.qwen_responses_base_url = "https://test"
+        s.openrouter_api_key = ""
+        s.openrouter_base_url = "https://test"
         result = await lookup_with_mode("Test Product", None, "qwen_web_search")
         assert result.status == "error"
-        assert "DASHSCOPE_API_KEY" in result.pipeline[0].detail
+        assert "OPENROUTER_API_KEY" in result.pipeline[0].detail
 
 
 @pytest.mark.asyncio
@@ -151,7 +151,7 @@ async def test_lookup_qwen_judge_mode_with_no_candidates_returns_early():
 @pytest.mark.asyncio
 async def test_lookup_qwen_judge_mode_no_key():
     with patch("app.llm.qwen_judge.settings") as s:
-        s.dashscope_api_key = ""
+        s.openrouter_api_key = ""
         s.min_confidence = 0.85
         result = await lookup_with_mode("Test", "q", "qwen_judge")
         assert result.status in ("review", "not_found")

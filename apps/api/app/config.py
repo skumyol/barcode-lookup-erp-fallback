@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_judge_model: str = "deepseek/deepseek-v4-flash"
     openrouter_search_model: str = "qwen/qwen3.6-flash"
+    # OpenRouter model mappings for legacy modes (all LLMs now route through OpenRouter)
+    openrouter_deepseek_judge_model: str = "deepseek/deepseek-v4-flash"
+    openrouter_qwen_judge_model: str = "qwen/qwen3.6-flash"
+    openrouter_qwen_search_model: str = "qwen/qwen3.6-flash"
 
     dashscope_api_key: str = ""
     qwen_model: str = "qwen3-max"

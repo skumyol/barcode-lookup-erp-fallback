@@ -1,3 +1,4 @@
+# qwen_web_search now routes through OpenRouter (legacy native DashScope endpoint is preserved in config but unused)
 import httpx
 from app.schemas import BarcodeCandidate, LookupResponse, PipelineEvent
 from app.barcode.scorer import classify_barcode, is_valid_ean13
@@ -5,36 +6,37 @@ from app.config import settings
 
 
 async def qwen_web_search(product_name: str, query: str) -> LookupResponse:
-    if not settings.dashscope_api_key:
+    if not settings.openrouter_api_key:
         return LookupResponse(
             mode="qwen_web_search", product_name=product_name, query=query,
             barcode=None, confidence=0.0, candidates=[], status="error",
             source="online_search",
-            pipeline=[PipelineEvent(stage="qwen_web_search", status="error", detail="DASHSCOPE_API_KEY missing.")],
-            notes="Configure DASHSCOPE_API_KEY to enable this mode.",
+            pipeline=[PipelineEvent(stage="qwen_web_search", status="error", detail="OPENROUTER_API_KEY missing.")],
+            notes="Configure OPENROUTER_API_KEY to enable this mode.",
         )
 
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             r = await client.post(
-                f"{settings.qwen_responses_base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {settings.dashscope_api_key}", "Content-Type": "application/json"},
+                f"{settings.openrouter_base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {settings.openrouter_api_key}",
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": "http://localhost",
+                    "X-Title": "Barcode Lookup",
+                },
                 json={
-                    "model": settings.qwen_model,
+                    "model": settings.openrouter_qwen_search_model,
                     "messages": [
                         {"role": "system", "content": "Return strict JSON only. Do not invent barcodes. Format: {\"barcode\":\"...\",\"source_title\":\"...\",\"barcode_type\":\"EAN13\",\"confidence\":0.95}"},
                         {"role": "user", "content": f"Find barcode for: {product_name}"},
                     ],
+                    "tools": [{"type": "openrouter:web_search", "parameters": {"max_results": 5}}],
                     "temperature": 0,
-                    "enable_search": True,
                     "response_format": {"type": "json_object"},
                 },
             )
-            try:
-                r.raise_for_status()
-            except httpx.HTTPStatusError as e:
-                response_text = e.response.text[:1000] if e.response is not None else ""
-                raise RuntimeError(f"{e}; response_body={response_text}") from e
+            r.raise_for_status()
             data = r.json()
     except Exception as e:
         return LookupResponse(
@@ -42,7 +44,7 @@ async def qwen_web_search(product_name: str, query: str) -> LookupResponse:
             barcode=None, confidence=0.0, candidates=[], status="error",
             source="online_search",
             pipeline=[PipelineEvent(stage="qwen_web_search", status="error", detail=str(e))],
-            notes=f"Qwen web search error: {e}",
+            notes=f"OpenRouter (Qwen) web search error: {e}",
         )
 
     from app.llm.prompts import parse_model_json
@@ -74,6 +76,6 @@ async def qwen_web_search(product_name: str, query: str) -> LookupResponse:
         status="matched" if score >= settings.min_confidence else "not_found",
         source="online_search",
         candidates=candidates,
-        pipeline=[PipelineEvent(stage="qwen_web_search", status="completed", detail="Qwen web search completed.")],
+        pipeline=[PipelineEvent(stage="qwen_web_search", status="completed", detail="OpenRouter (Qwen) web search completed.")],
         raw_model_output=llm_output,
     )
